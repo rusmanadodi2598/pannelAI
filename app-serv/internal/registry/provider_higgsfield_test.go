@@ -51,6 +51,11 @@ func TestRegistry_HiggsfieldEntry(t *testing.T) {
 		if block.UploadURL != "/files/generate-upload-url" {
 			t.Errorf("%s upload_url = %q, want the presigned-slot route", kind, block.UploadURL)
 		}
+		// The upload route writes only where these hosts allow it, so the list is
+		// a security boundary and belongs in the pinned contract.
+		if len(block.UploadHosts) != 1 || block.UploadHosts[0] != "higgsfield.ai" {
+			t.Errorf("%s upload_hosts = %v, want the vendor's own domain", kind, block.UploadHosts)
+		}
 		if block.EstimatePrefix != "/estimate" {
 			t.Errorf("%s estimate_prefix = %q", kind, block.EstimatePrefix)
 		}

@@ -816,6 +816,11 @@ const APP_SERV_PROVIDER_ENTRIES = {
       // caller's request while it waits for the asset.
       timeout_ms: 300000,
       upload_url: "/files/generate-upload-url",
+      // The vendor's own domain, not a measured storage host: the presigned slot
+      // has never been fetched from this gateway. It is declared wide enough for
+      // the CDN the vendor serves from and narrow enough to refuse any other
+      // organization, and it should be narrowed once a real slot is observed.
+      upload_hosts: ["higgsfield.ai"],
       estimate_prefix: "/estimate",
       body_fields: [
         "prompt",
@@ -840,6 +845,7 @@ const APP_SERV_PROVIDER_ENTRIES = {
       format: "higgsfield",
       poll_url: "/requests",
       upload_url: "/files/generate-upload-url",
+      upload_hosts: ["higgsfield.ai"],
       estimate_prefix: "/estimate",
       body_fields: [
         "prompt",

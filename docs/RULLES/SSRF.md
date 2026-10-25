@@ -47,6 +47,7 @@ This protocol is **MANDATORY** for every egress surface: a new HTTP client, a ne
 | Quota fetch families           | Registry and configured hosts           | The shared package client carries the guarded transport (`quotafetch.UseEgressClient`)  |
 | Qoder exchange and catalog     | Registry URLs plus operator credentials | The connector receives the guarded client; a nil client must fail rather than fall back |
 | Data plane upstream calls      | Registry endpoints                      | The guarded client is the one the engine uses; redirects are never followed             |
+| Media reference upload (PUT)   | A slot URL from an upstream response body | Same guarded client, and the destination host must be the media block's own host, a subdomain of it, or a host that block lists in `upload_hosts`; anything else is refused before the write |
 
 ---
 

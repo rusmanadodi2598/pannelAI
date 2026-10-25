@@ -1110,6 +1110,53 @@ components:
       required:
       - prompt
       additionalProperties: true
+    UploadRequest:
+      type: object
+      description: The body of POST /api/v1/media/uploads. The file travels as base64 so the route stays
+        JSON in and JSON out; the gateway exchanges it for the provider's presigned slot and writes the
+        bytes itself, so no client holds a credential for a storage host.
+      properties:
+        provider:
+          type: string
+        kind:
+          type: string
+          enum:
+          - image
+          - video
+        endpoint:
+          type: string
+          description: The upstream endpoint whose account owns the upload. Absent, the provider selects.
+        content_type:
+          type: string
+        data_base64:
+          type: string
+      required:
+      - provider
+      - kind
+      - content_type
+      - data_base64
+      additionalProperties: false
+    MediaUpload:
+      type: object
+      description: The asset the provider now serves, and how much of it was written.
+      properties:
+        provider:
+          type: string
+        kind:
+          type: string
+        url:
+          type: string
+        content_type:
+          type: string
+        bytes:
+          type: integer
+          format: int64
+      required:
+      - provider
+      - kind
+      - url
+      - bytes
+      additionalProperties: false
     EstimateRequest:
       type: object
       description: The body of POST /api/v1/media/estimates. `kind` names which of the provider's media
@@ -8248,6 +8295,43 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/MediaGenerationResponse'
+        '400':
+          $ref: '#/components/responses/DataPlaneBadRequestError'
+        '404':
+          $ref: '#/components/responses/DataPlaneNotFoundError'
+        '401':
+          $ref: '#/components/responses/DataPlaneUnauthorizedError'
+        '429':
+          $ref: '#/components/responses/DataPlaneRateLimitedError'
+        '500':
+          $ref: '#/components/responses/DataPlaneInternalError'
+        '502':
+          $ref: '#/components/responses/DataPlaneUpstreamError'
+        '503':
+          $ref: '#/components/responses/DataPlaneUnavailableError'
+        '504':
+          $ref: '#/components/responses/DataPlaneTimeoutError'
+  /api/v1/media/uploads:
+    post:
+      summary: Write one reference file to the provider's own storage and answer its URL
+      tags:
+      - Media
+      security:
+      - gatewayKey: []
+      operationId: postApiV1MediaUploads
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UploadRequest'
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MediaUpload'
         '400':
           $ref: '#/components/responses/DataPlaneBadRequestError'
         '404':

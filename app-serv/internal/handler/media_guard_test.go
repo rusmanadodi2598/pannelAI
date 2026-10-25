@@ -49,6 +49,16 @@ func TestMediaHandler_ValidationFailure(t *testing.T) {
 			body: `{"model":"xai/grok-imagine-video"}`, fn: func(h *MediaHandler) http.HandlerFunc { return h.Videos },
 		},
 		{
+			name: "upload without a payload", path: "/api/v1/media/uploads",
+			body: `{"provider":"higgsfield","kind":"image","content_type":"image/png"}`,
+			fn:   func(h *MediaHandler) http.HandlerFunc { return h.Uploads },
+		},
+		{
+			name: "upload with an unknown kind", path: "/api/v1/media/uploads",
+			body: `{"provider":"higgsfield","kind":"audio","content_type":"image/png","data_base64":"aGVsbG8td29ybGQ="}`,
+			fn:   func(h *MediaHandler) http.HandlerFunc { return h.Uploads },
+		},
+		{
 			name: "estimate without a kind", path: "/api/v1/media/estimates",
 			body: `{"model":"higgsfield/marketing-studio/image"}`,
 			fn:   func(h *MediaHandler) http.HandlerFunc { return h.Estimates },
@@ -99,6 +109,8 @@ func TestMediaHandler_RequiresAKey(t *testing.T) {
 		{name: "videos", method: http.MethodPost, path: "/api/v1/videos/generations",
 			body: `{"model":"xai/grok-imagine-video","prompt":"a cat"}`},
 		{name: "videojob", method: http.MethodGet, path: "/api/v1/videos/req-1?provider=xai"},
+		{name: "uploads", method: http.MethodPost, path: "/api/v1/media/uploads",
+			body: `{"provider":"higgsfield","kind":"image","content_type":"image/png","data_base64":"aGVsbG8td29ybGQ="}`},
 		{name: "estimate", method: http.MethodPost, path: "/api/v1/media/estimates",
 			body: `{"kind":"image","model":"higgsfield/marketing-studio/image"}`},
 		{name: "search", method: http.MethodPost, path: "/api/v1/search",
@@ -143,6 +155,8 @@ func mediaRoute(t *testing.T, f *MediaHandler, name string) http.HandlerFunc {
 		return f.VideoJob
 	case "estimate":
 		return f.Estimates
+	case "uploads":
+		return f.Uploads
 	case "search":
 		return f.Search
 	default:

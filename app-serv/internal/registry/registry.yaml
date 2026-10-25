@@ -3174,6 +3174,8 @@ providers:
         format: higgsfield
         timeout_ms: 300000
         upload_url: /files/generate-upload-url
+        upload_hosts:
+          - higgsfield.ai
         estimate_prefix: /estimate
         body_fields:
           - prompt
@@ -3196,6 +3198,8 @@ providers:
         format: higgsfield
         poll_url: /requests
         upload_url: /files/generate-upload-url
+        upload_hosts:
+          - higgsfield.ai
         estimate_prefix: /estimate
         body_fields:
           - prompt

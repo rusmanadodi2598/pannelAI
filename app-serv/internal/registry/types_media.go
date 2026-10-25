@@ -61,7 +61,14 @@ type MediaConfig struct {
 	// the gateway needs neither the vendor's shape nor a second credential. They
 	// are declared here so the paths stay out of Go, where a per-provider string
 	// would be a second copy of what the registry already owns.
-	UploadURL         string            `yaml:"upload_url"`
+	UploadURL string `yaml:"upload_url"`
+	// UploadHosts widens the hosts a presigned upload slot may point at, for a
+	// provider whose storage sits outside its own API host. The upload route
+	// refuses any slot outside the block's host and this list, because the
+	// destination came back in an upstream body rather than the registry, and an
+	// upstream naming an internal address would otherwise turn the gateway into a
+	// file exfiltrator (docs/RULLES/SSRF.md §3).
+	UploadHosts       []string          `yaml:"upload_hosts"`
 	EstimatePrefix    string            `yaml:"estimate_prefix"`
 	TimeoutMS         int               `yaml:"timeout_ms"`
 	CostPerQuery      float64           `yaml:"cost_per_query"`

@@ -28,7 +28,7 @@ import (
 func (s *MediaCallService) EstimateMedia(
 	ctx context.Context, req schema.EstimateRequest, raw []byte, keyID string,
 ) (schema.MediaEstimate, dataplane.Outcome, error) {
-	kind, err := estimateKindOf(req.Kind)
+	kind, err := mediaKindOf(req.Kind)
 	if err != nil {
 		return schema.MediaEstimate{}, dataplane.Outcome{}, err
 	}
@@ -64,8 +64,8 @@ func (s *MediaCallService) EstimateMedia(
 	return quote, call.Outcome(), err
 }
 
-// estimateKindOf maps the request's kind onto the media kind whose block answers.
-func estimateKindOf(kind string) (domain.MediaKind, error) {
+// mediaKindOf maps the request's kind onto the media kind whose block answers.
+func mediaKindOf(kind string) (domain.MediaKind, error) {
 	switch strings.ToLower(strings.TrimSpace(kind)) {
 	case string(domain.MediaKindImage):
 		return domain.MediaKindImage, nil

@@ -650,6 +650,7 @@ Data-plane media endpoints (OpenAI-compatible shapes, gateway-key auth, format p
 | POST   | `/api/v1/embeddings`           | P1    |
 | POST   | `/api/v1/images/generations`   | P2    |
 | POST   | `/api/v1/media/estimates`      | P2    |
+| POST   | `/api/v1/media/uploads`        | P2    |
 | POST   | `/api/v1/videos/generations`   | P2    |
 | GET    | `/api/v1/videos/{task_id}`     | P2    |
 | POST   | `/api/v1/search`               | P2    |
@@ -756,6 +757,15 @@ returns `{provider, model, credits?, usd?, unit}`. A provider that declares no q
 with both numbers absent, which is a different fact from a zero. An estimate writes usage but no endpoint health: a
 vendor refusing this model or these parameters says nothing about the credential, the same rule the video poll
 follows.
+
+`POST /media/uploads` takes a file as base64 and performs the provider's presigned-slot exchange on the
+caller's behalf (`upload_url` on the kind's block, e.g. Higgsfield's `/files/generate-upload-url`), then writes
+the bytes with the headers the vendor asked for and answers `{provider, kind, url, content_type, bytes}`. The
+slot's write address arrives in an upstream response body rather than from the registry, which `docs/RULLES/
+SSRF.md` does not cover, so the route writes only to the block's own host, a subdomain of it, or a host the
+block lists in `upload_hosts`; anything else is refused before a byte leaves. A provider that declares no upload
+route is refused `PROVIDER_NOT_ROUTABLE`. The slot exchange is the one provider call: it writes usage and
+health, while the storage write is the caller's own transport and records neither.
 
 A provider format without an adapter remains an explicit `PROVIDER_NOT_ROUTABLE` refusal naming the
 format; this is the incremental G5 boundary, not a claim that all reference adapters are present. Five
@@ -1830,6 +1840,8 @@ format, and `TestAudioPlans_CoverEveryAcceptedSpeechFormat` fails when the gate 
 not name. §7.10 also gains `POST /media/estimates`: the caller's own payload is priced at the provider's
 `estimate_prefix` (Higgsfield's `/estimate/<model path>`), the answer is `{provider, model, credits?, usd?,
 unit}`, a provider without a quote route is refused `PROVIDER_NOT_ROUTABLE`, and the call writes usage but no
-endpoint health. The STT route keeps forwarding its answer verbatim: that behavior is the contract for
+endpoint health. `POST /media/uploads` follows: a base64 file is exchanged for the provider's presigned slot
+and written with the vendor's own headers, and the write is bounded to the block's host, its subdomains, or
+`upload_hosts`, because the slot address comes from an upstream body. The SSRF rule now names that surface. The STT route keeps forwarding its answer verbatim: that behavior is the contract for
 `response_format` passthrough, and a second answer shape on the same route would split the standard rather than
 unify it._

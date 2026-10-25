@@ -160,6 +160,8 @@ func dtoRegistry() map[string]reflect.Type {
 		{"SpeechRequest", schema.SpeechRequest{}},
 		{"SpeechResponse", schema.SpeechResponse{}},
 		{"ImageRequest", schema.ImageRequest{}},
+		{"UploadRequest", schema.UploadRequest{}},
+		{"MediaUpload", schema.MediaUpload{}},
 		{"EstimateRequest", schema.EstimateRequest{}},
 		{"MediaEstimate", schema.MediaEstimate{}},
 		{"VideoRequest", schema.VideoRequest{}},

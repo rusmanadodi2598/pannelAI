@@ -58,7 +58,7 @@ func (s *MediaCallService) GenerateVideoJob(ctx context.Context, req schema.Vide
 // 404 would otherwise park a healthy key for the failure window the reference's
 // own 404 rule gives it (docs/PORT/011-PORT-VIDEO-ASYNC-JOB.md D5).
 func (s *MediaCallService) PollVideoJob(ctx context.Context, providerID, endpointID, taskID, keyID string) (schema.VideoJob, dataplane.Outcome, error) {
-	call, err := s.preparePinned(ctx, providerID, endpointID, keyID)
+	call, err := s.preparePinned(ctx, providerID, domain.MediaKindVideo, endpointID, keyID)
 	if err != nil {
 		return schema.VideoJob{}, dataplane.Outcome{}, err
 	}
@@ -84,12 +84,12 @@ func (s *MediaCallService) PollVideoJob(ctx context.Context, providerID, endpoin
 	return job, call.Outcome(), nil
 }
 
-// preparePinned resolves one provider's video block around a named endpoint.
+// preparePinned resolves one provider's block for a kind around a named endpoint.
 // It resolves without selecting, so the rotation cursor is not advanced by a
 // call that pins its own account, and binds the credential of the account the
 // pin names (or the selected one when the client named none).
-func (s *MediaCallService) preparePinned(ctx context.Context, providerID, endpointID, keyID string) (MediaCall, error) {
-	call, err := s.resolveTarget(ctx, strings.TrimSpace(providerID)+"/", domain.MediaKindVideo, false)
+func (s *MediaCallService) preparePinned(ctx context.Context, providerID string, kind domain.MediaKind, endpointID, keyID string) (MediaCall, error) {
+	call, err := s.resolveTarget(ctx, strings.TrimSpace(providerID)+"/", kind, false)
 	if err != nil {
 		s.recorder.refuse(ctx, mediaRefusalOutcome(providerID, ""), keyID, err)
 		return MediaCall{}, err

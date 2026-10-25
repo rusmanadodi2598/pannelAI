@@ -308,12 +308,15 @@ List usage dan log memakai pagination. Filter waktu menggunakan RFC3339. Query t
 | GET | `/api/v1/audio/voices` | Gateway key | `200 VoiceList` |
 | POST | `/api/v1/images/generations` | Gateway key | `200 MediaGenerationResponse` |
 | POST | `/api/v1/media/estimates` | Gateway key | `200 MediaEstimate` |
+| POST | `/api/v1/media/uploads` | Gateway key | `200 MediaUpload` |
 | POST | `/api/v1/videos/generations` | Gateway key | `200 VideoJob` (job dibuat) |
 | GET | `/api/v1/videos/{task_id}` | Gateway key | `200 VideoJob` (poll) |
 | POST | `/api/v1/search` | Gateway key | `200 SearchResponse` |
 
 Streaming menggunakan `text/event-stream`, `X-Accel-Buffering: no`, dan format SSE provider yang telah diterjemahkan ke wire format caller. Request data plane memakai `Authorization: Bearer <gateway-key>`.
 
+`POST /media/uploads` menukar slot presigned milik provider lalu menulis file-nya sendiri; alamat tulis harus host
+blok itu (atau subdomain/`upload_hosts`), kalau tidak permintaan ditolak sebelum satu byte pun keluar.
 `POST /messages/count_tokens` menghitung estimasi token tanpa memanggil upstream. `POST /audio/transcriptions` memakai multipart form. Bentuk rinci field dan response media berada di YAML.
 
 ## 4. Validasi kontrak
