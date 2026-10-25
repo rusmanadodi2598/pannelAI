@@ -77,6 +77,50 @@ func TestMediaCallService_GenerateImageReportsAHiggsfieldRefusal(t *testing.T) {
 	}
 }
 
+// TestMediaCallService_GenerateImageStopsADrawingWhenThePollBreaks pins that a
+// broken status read is not a silent exit: the job keeps running at the vendor,
+// so the route asks for the stop before it returns the failure.
+func TestMediaCallService_GenerateImageStopsADrawingWhenThePollBreaks(t *testing.T) {
+	tests := []struct {
+		name    string
+		poll    dataplane.MediaResponse
+		pollErr error
+	}{
+		{
+			name: "the status route refuses",
+			poll: dataplane.MediaResponse{Status: 500, Body: []byte(`{"detail":"status unavailable"}`)},
+		},
+		{
+			name: "the status answer is unreadable",
+			poll: dataplane.MediaResponse{Status: 200, Body: []byte(`{"status":"still"`)},
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			svc, caller, _ := mediaCallFixture(t)
+			caller.answers = []dataplane.MediaResponse{
+				{Status: 200, Body: []byte(`{"request_id":"req-9","status":"queued"}`)},
+				tc.poll,
+				{Status: 200, Body: []byte(`{"status":"canceled"}`)},
+			}
+
+			_, _, err := svc.GenerateImage(context.Background(), schema.ImageRequest{
+				Model: "higgsfield/marketing-studio/image", Prompt: "a cat",
+			}, []byte(`{"model":"higgsfield/marketing-studio/image","prompt":"a cat"}`), "gky_test")
+			if err == nil {
+				t.Fatal("GenerateImage() served a drawing whose status it could not read")
+			}
+			if len(caller.requests) != 3 {
+				t.Fatalf("upstream calls = %d, want the creation, the poll, and the stop", len(caller.requests))
+			}
+			stop := caller.requests[2]
+			if stop.Method != "POST" || stop.URL != "https://api.higgsfield.ai/requests/req-9/cancel" {
+				t.Fatalf("stop = %s %s, want the cancel route for the id the creation named", stop.Method, stop.URL)
+			}
+		})
+	}
+}
+
 // TestMediaCallService_GenerateImageStopsADrawingItGaveUpOn pins the money half
 // of the wait: when the caller walks away mid-drawing, the route tells the vendor
 // to stop, because a job left running finishes and bills.

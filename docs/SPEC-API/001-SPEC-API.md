@@ -759,8 +759,9 @@ served by `POST /media/uploads`, whose PUT destination is confined to the kind b
 host and subdomains, rather than taken on trust from the upstream response (`docs/RULLES/SSRF.md`). A drawing this
 route gives up on, because its wait ran out or the caller hung up, is told to stop at `/requests/<id>/cancel`: the
 vendor finishes what it was told to draw and charges for finishing it, so an abandoned job is money left behind.
-A provider whose dialect names no cancel verb is left as it is, and a timeout whose stop was refused says so in its
-message rather than reporting a clean timeout.
+Every exit that is not a terminal job state asks for that stop, including a status read that broke or answered
+something unreadable, because an unknown job is still a billable one. A provider whose dialect names no cancel verb
+is left as it is, and a timeout whose stop was refused says so in its message rather than reporting a clean timeout.
 
 `GET /media-models?kind=image|video|tts|stt` answers which models the media routes can serve, read from the
 registry: a provider contributes a model only when it declares the block for that kind, because naming a model the

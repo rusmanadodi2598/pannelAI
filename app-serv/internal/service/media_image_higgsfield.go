@@ -118,15 +118,21 @@ func (s *MediaCallService) awaitImageJob(ctx context.Context, call MediaCall, cr
 		if err != nil {
 			return schema.MediaGenerationResponse{}, err
 		}
+		// Every exit below leaves the drawing running at the vendor, so each one
+		// asks for the stop before returning: a poll that broke tells us nothing
+		// about the job, and an unknown job is still a billable one.
 		answer, err := s.caller.Do(ctx, request)
 		if err != nil {
+			_ = s.abandonImageJob(ctx, call, plan, taskID)
 			return schema.MediaGenerationResponse{}, err
 		}
 		if answer.Status < 200 || answer.Status >= 300 {
+			_ = s.abandonImageJob(ctx, call, plan, taskID)
 			return schema.MediaGenerationResponse{}, dataplane.UpstreamRejected(
 				answer.Status, upstreamMessageOf(answer.Body))
 		}
 		if job, err = readHiggsfieldVideoJob(answer.Body, false); err != nil {
+			_ = s.abandonImageJob(ctx, call, plan, taskID)
 			return schema.MediaGenerationResponse{}, err
 		}
 		creation = answer.Body
