@@ -1889,3 +1889,8 @@ alternative was a provider table copied into every client. The registry already 
 and 17 transcription models with the knobs each declares, so the route reads it and answers in the OpenAI list shape.
 A model is offered only for a provider that declares that kind's block, and a provider that passes ids through names
 none._
+
+_Changelog 2026-10-25 (the wait a throttle promises): a media refusal classified as a temporary throttle now
+answers `429` with a `Retry-After` even when the vendor named none. The gateway parks the credential for the
+signature's own cooldown in that moment, so the number it enforces is the number it tells; a wait the vendor did
+state is still handed on untouched, and the chat plane's own rule is unchanged._

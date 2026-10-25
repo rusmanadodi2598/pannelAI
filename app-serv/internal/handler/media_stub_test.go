@@ -165,6 +165,20 @@ func handlerMediaEntries() []registry.Provider {
 				},
 			},
 		},
+		{
+			// The provider whose two vendor-shaped refusals the media plane
+			// classifies by body rather than status: a spent account and a full
+			// video queue, both of which used to reach the caller as an
+			// authentication or outage problem.
+			ID: "agnes", Display: registry.Display{Name: "Agnes"}, Priority: 5, Category: "apikey",
+			Media: registry.MediaConfigs{
+				registry.MediaImage: {
+					BaseURL:  "https://apihub.agnes-ai.com/v1/images/generations",
+					AuthType: registry.AuthAPIKey, AuthHeader: "bearer", Format: "openai",
+					BodyFields: []string{"ratio", "return_base64"},
+				},
+			},
+		},
 	}
 }
 

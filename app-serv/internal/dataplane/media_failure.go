@@ -14,6 +14,7 @@ package dataplane
 
 import (
 	"net/http"
+	"time"
 
 	"github.com/rusmanadodi2598/pannelAI/app-serv/internal/domain"
 )
@@ -40,10 +41,19 @@ type MediaRefusal struct {
 func ClassifyMediaRefusal(providerID, rawURL string, status int, header http.Header, body []byte, message string) MediaRefusal {
 	failure := &UpstreamError{Status: status, Header: header, Body: body, Message: message}
 	classifyFailure(failure, providerID, rawURL)
+	rest := failureRest(failure)
+	err := clientErrorFor(failure)
+	// A throttle the vendor put no number on is still a wait this gateway
+	// enforces: the credential is parked for the signature's cooldown, so the
+	// caller is told that same number rather than left to guess when to return.
+	// A wait the vendor did name is never overwritten.
+	if named, ok := err.(*Error); ok && named.RetryAfter == 0 && rest.Policy.CooldownSeconds > 0 {
+		named.RetryAfter = clampRetrySeconds(time.Duration(rest.Policy.CooldownSeconds) * time.Second)
+	}
 	return MediaRefusal{
-		Err:         clientErrorFor(failure),
+		Err:         err,
 		Class:       failureClass(failure),
-		Rest:        failureRest(failure),
+		Rest:        rest,
 		SignatureID: failure.SignatureID,
 	}
 }

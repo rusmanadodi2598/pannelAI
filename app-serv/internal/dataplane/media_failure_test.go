@@ -56,6 +56,9 @@ func TestClassifyMediaRefusal(t *testing.T) {
 			wantCode: CodeRateLimited, wantHTTP: http.StatusTooManyRequests,
 			wantClass: domain.KeyFailureRateLimit, wantAction: domain.FailureActionPark,
 			wantSignature: "agnes.video-queue-full",
+			// The vendor named no wait, but the gateway parks the credential for
+			// the signature's cooldown, so that is the number the caller is told.
+			wantRetry: 15,
 		},
 		{
 			name:     "a vendor Retry-After is handed to the client",
