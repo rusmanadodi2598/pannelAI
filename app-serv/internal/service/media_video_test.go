@@ -137,3 +137,39 @@ func TestMediaCallService_GenerateVideoJob_RefusesAnAnswerWithoutAJob(t *testing
 		t.Fatal("the endpoint's health recorded nothing, want the 200 classified as a failure")
 	}
 }
+
+// TestMediaCallService_VideoJobNamesWhoAnswered pins the envelope's own
+// attribution: a client holding a job id has no other way to learn which provider
+// and model the work belongs to, and a poll that cannot know the model leaves the
+// member absent rather than inventing one.
+func TestMediaCallService_VideoJobNamesWhoAnswered(t *testing.T) {
+	svc, caller, _ := mediaCallFixture(t)
+	caller.answer = dataplane.MediaResponse{
+		Status: 200, Body: []byte(`{"request_id":"req-1","model":"grok-imagine-video"}`),
+	}
+
+	created, _, err := svc.GenerateVideoJob(context.Background(), schema.VideoRequest{
+		Model: "xai/grok-imagine-video", Prompt: "a paper boat",
+	}, []byte(`{"model":"xai/grok-imagine-video","prompt":"a paper boat"}`), "")
+	if err != nil {
+		t.Fatalf("GenerateVideoJob() error = %v", err)
+	}
+	if created.Provider != "xai" || created.Model != "grok-imagine-video" {
+		t.Fatalf("created job = %+v, want the answering provider and the upstream model", created)
+	}
+
+	caller.answer = dataplane.MediaResponse{Status: 200, Body: []byte(`{"status":"in_progress","progress":40}`)}
+	polled, _, err := svc.PollVideoJob(context.Background(), "xai", "", "req-1", "")
+	if err != nil {
+		t.Fatalf("PollVideoJob() error = %v", err)
+	}
+	if polled.Provider != "xai" {
+		t.Fatalf("polled job = %+v, want the provider stamped on a state-only answer", polled)
+	}
+	if polled.Model != "" {
+		t.Fatalf("polled model = %q, want it absent: a poll names no model", polled.Model)
+	}
+	if polled.TaskID != "req-1" || polled.Progress == nil || *polled.Progress != 40 {
+		t.Fatalf("polled job = %+v, want the requested id and the reported progress", polled)
+	}
+}

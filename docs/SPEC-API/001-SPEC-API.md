@@ -694,7 +694,7 @@ an empty transcript rather than a refusal, because silence transcribes to nothin
 `POST /videos/generations` is an async job rather than one answer. The creation rewrites the caller's
 `model` to the upstream's id (every other member travels as written, so a provider's own `duration` or
 resolution reaches it) and answers the normalized envelope `{task_id, status, url?, b64_json?, progress?,
-error?}`, whose `status` is `queued`, `in_progress`, `succeeded`, or `failed` whichever provider answered;
+error?, provider?, model?}`, whose `status` is `queued`, `in_progress`, `succeeded`, or `failed` whichever provider answered;
 a state no mapping knows is passed through lower-cased rather than reported as a terminal one. The endpoint
 the job was created on travels back in `X-PannelAI-Endpoint-Id`, and `GET /videos/{task_id}?provider=`
 reads the job: `provider` is required because a poll carries no model, and `?endpoint=` pins the poll to
@@ -1896,3 +1896,8 @@ _Changelog 2026-10-25 (the wait a throttle promises): a media refusal classified
 answers `429` with a `Retry-After` even when the vendor named none. The gateway parks the credential for the
 signature's own cooldown in that moment, so the number it enforces is the number it tells; a wait the vendor did
 state is still handed on untouched, and the chat plane's own rule is unchanged._
+
+_Changelog 2026-10-25 (the video envelope names who answered): §7.10's `VideoJob` gained the optional `provider`
+and `model` the canonical image answer already carried. A client polling by job id had no way to learn which
+provider the work belongs to, and the gateway knows it on both routes. A poll that names no model leaves the
+member absent rather than inventing one, so the field means "the gateway knows" and never "probably"._

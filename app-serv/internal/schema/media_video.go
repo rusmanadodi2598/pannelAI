@@ -55,6 +55,11 @@ type VideoJob struct {
 	// nothing.
 	Progress *int   `json:"progress,omitempty"`
 	Error    string `json:"error,omitempty"`
+	// Provider and Model name who answered, so a client can log the source of a
+	// job it only knows by id. They are optional: a poll that resolves no model
+	// reports the provider alone rather than a guessed id.
+	Provider string `json:"provider,omitempty"`
+	Model    string `json:"model,omitempty"`
 }
 
 // DecodeVideoRequest decodes a video body into its typed contract.

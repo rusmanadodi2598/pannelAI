@@ -45,7 +45,20 @@ func (s *MediaCallService) GenerateVideoJob(ctx context.Context, req schema.Vide
 		return schema.VideoJob{}, call.Outcome(), err
 	}
 	job, err := videoJobFromAnswer(answer.Body)
+	stampVideoJob(&job, call)
 	return job, call.Outcome(), err
+}
+
+// stampVideoJob names who answered on the envelope, leaving anything the provider
+// reported itself in place. A client polling by id has no other way to learn which
+// provider and model the job belongs to.
+func stampVideoJob(job *schema.VideoJob, call MediaCall) {
+	if job.Provider == "" {
+		job.Provider = call.ProviderID
+	}
+	if job.Model == "" {
+		job.Model = call.UpstreamModel
+	}
 }
 
 // PollVideoJob reads the state of one job the gateway created.
@@ -81,6 +94,7 @@ func (s *MediaCallService) PollVideoJob(ctx context.Context, providerID, endpoin
 	if job.TaskID == "" {
 		job.TaskID = strings.TrimSpace(taskID)
 	}
+	stampVideoJob(&job, call)
 	return job, call.Outcome(), nil
 }
 

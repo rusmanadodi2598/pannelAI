@@ -1297,6 +1297,13 @@ components:
         error:
           type: string
           description: The upstream's own message, present once the job failed.
+        provider:
+          type: string
+          description: The provider whose account answered, so a client holding only a job id can log
+            where the work is running.
+        model:
+          type: string
+          description: The upstream's own model id, present when the job or its poll carries one.
       required:
       - task_id
       - status

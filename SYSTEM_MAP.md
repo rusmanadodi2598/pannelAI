@@ -467,7 +467,8 @@ Sepuluh rute data plane media (`/audio/speech`, `/audio/transcriptions`, `/audio
 `Engine.Relay`:
 
 - video adalah satu-satunya kind yang async, jadi ia sepasang route: create menjawab envelope ternormalisasi
-  `{task_id, status, url?, b64_json?, progress?, error?}` dan mengembalikan endpoint pembuatnya di header
+  `{task_id, status, url?, b64_json?, progress?, error?, provider?, model?}` dan mengembalikan endpoint
+  pembuatnya di header
   `X-PannelAI-Endpoint-Id`, poll membacanya lewat `?provider=` (wajib) + `?endpoint=` (opsional, memaku akun
   pembuat job). Poll memakai `MediaCall.SkipHealth`: ia tidak menulis health endpoint, tetapi tetap menulis
   baris usage + log. Konsekuensi breaker akun (§3.5b) perlu disebut di sini karena ia mengubah poll: akun yang
