@@ -755,8 +755,9 @@ host and subdomains, rather than taken on trust from the upstream response (`doc
 
 `POST /media/estimates` prices one generation through the provider's own quote route (`estimate_prefix` on the
 kind's block, e.g. Higgsfield's `/estimate/<model path>`). The body names the `kind` being priced and carries the
-payload that would be sent, because a price depends on those parameters; the gateway rewrites only the model and
-returns `{provider, model, credits?, usd?, unit}`. A provider that declares no quote route is refused
+payload that would be sent, because a price depends on those parameters; the gateway rewrites only the model,
+drops the `kind` word it routed on, and returns `{provider, model, credits?, usd?, unit}`. A provider that
+declares no quote route is refused
 `PROVIDER_NOT_ROUTABLE` rather than answered with a price nobody quoted, and a provider that quotes nothing answers
 with both numbers absent, which is a different fact from a zero. An estimate writes usage but no endpoint health: a
 vendor refusing this model or these parameters says nothing about the credential, the same rule the video poll

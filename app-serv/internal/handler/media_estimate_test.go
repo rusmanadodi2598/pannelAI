@@ -50,6 +50,9 @@ func TestMediaHandler_Estimates(t *testing.T) {
 	if !strings.Contains(string(request.Body), `"aspect_ratio":"16:9"`) {
 		t.Fatalf("quote body = %s, want the caller's aspect ratio kept", request.Body)
 	}
+	if strings.Contains(string(request.Body), `"kind"`) {
+		t.Fatalf("quote body = %s, want the route's own kind word kept out of the provider's payload", request.Body)
+	}
 }
 
 // TestMediaHandler_EstimatesRefusesAProviderWithoutAQuoteRoute pins the honest

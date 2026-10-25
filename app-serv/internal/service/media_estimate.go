@@ -45,7 +45,7 @@ func (s *MediaCallService) EstimateMedia(
 	// parameters says nothing about the credential, so the estimate writes usage
 	// but no endpoint health, the same rule the video poll follows.
 	call.SkipHealth = true
-	body, err := schema.RewriteVideoModel(raw, call.UpstreamModel)
+	body, err := estimateBody(raw, call.UpstreamModel)
 	if err != nil {
 		return schema.MediaEstimate{}, call.Outcome(), err
 	}
@@ -62,6 +62,25 @@ func (s *MediaCallService) EstimateMedia(
 	quote.Model = call.UpstreamModel
 	quote.Unit = string(kind)
 	return quote, call.Outcome(), err
+}
+
+// estimateBody prepares the caller's payload for its provider: `kind` is dropped
+// and the model becomes the upstream's own id.
+//
+// `kind` names which of the provider's blocks prices the call, so it is this
+// gateway's routing word rather than a member the vendor defines, and the rule §7.10
+// states for generation is that a provider is not sent a field it does not read.
+func estimateBody(raw []byte, upstreamModel string) ([]byte, error) {
+	var members map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &members); err != nil {
+		return nil, dataplane.InternalError("the estimate request could not be read", err)
+	}
+	delete(members, "kind")
+	encoded, err := json.Marshal(members)
+	if err != nil {
+		return nil, dataplane.InternalError("the estimate request could not be built", err)
+	}
+	return schema.RewriteVideoModel(encoded, upstreamModel)
 }
 
 // mediaKindOf maps the request's kind onto the media kind whose block answers.
