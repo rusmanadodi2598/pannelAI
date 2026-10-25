@@ -52,6 +52,7 @@ type videoRequestBuilder func(call MediaCall, taskID string, raw []byte) (datapl
 // poll reads `request_id`, `status`, and `video.url`.
 var videoPlans = map[string]videoPlan{
 	"agnes":       {poll: buildAgnesVideoPoll, read: readAgnesVideoJob},
+	"higgsfield":  {create: buildHiggsfieldCreation, poll: buildHiggsfieldPoll, read: readHiggsfieldVideoJob},
 	"openrouter":  {read: readOpenRouterVideoJob},
 	"tokenrouter": {read: readTokenRouterVideoJob},
 	"vertex":      {create: buildVertexVideoCreation, poll: buildVertexVideoPoll, read: readVertexVideoJob},

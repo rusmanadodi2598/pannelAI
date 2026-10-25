@@ -21,8 +21,11 @@ func TestLoad_EmbeddedRegistryDecodes(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load() error = %v", err)
 	}
-	if idx.Count() != 37 {
-		t.Fatalf("Count() = %d, want the owner's KEEP set of 37 providers", idx.Count())
+	// 37 is the owner's KEEP set from the reference; Higgsfield is an app-serv
+	// entry the reference carries no row for (media-only, added 2026-10-25), so
+	// the count is the port plus what this gateway serves on its own.
+	if idx.Count() != 38 {
+		t.Fatalf("Count() = %d, want the 37 kept providers plus Higgsfield", idx.Count())
 	}
 	if idx.Revision() == "" {
 		t.Fatal("Revision() must name the reference revision the document came from")

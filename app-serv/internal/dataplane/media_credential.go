@@ -35,13 +35,11 @@ func applyMediaCredential(target string, headers map[string]string, media regist
 			return "", wrapDataPlaneError(CodeUpstreamError, "the media service has no credential", nil)
 		}
 		return withQuery(target, "key", secret), nil
-	case declared == "bearer" || declared == "token":
+	case declared == "bearer" || declared == "token" || declared == "":
+		// A kind that declares an auth type but no header keeps the registry's
+		// documented default, which is Authorization with a bearer scheme.
 		if secret != "" {
-			scheme := "Bearer"
-			if declared == "token" {
-				scheme = "Token"
-			}
-			headers["Authorization"] = scheme + " " + secret
+			headers[provider.DefaultAuthHeader] = mediaScheme(media, declared) + " " + secret
 		}
 		return target, nil
 	case declared == "basic":
@@ -52,19 +50,26 @@ func applyMediaCredential(target string, headers map[string]string, media regist
 	case declared == "playht":
 		applyPlayHT(headers, secret)
 		return target, nil
-	case declared == "":
-		// A kind that declares an auth type but no header keeps the registry's
-		// documented default, which is Authorization + bearer.
-		if secret != "" {
-			headers[provider.DefaultAuthHeader] = "Bearer " + secret
-		}
-		return target, nil
 	default:
 		if secret != "" {
 			headers[canonicalHeader(media.AuthHeader)] = secret
 		}
 		return target, nil
 	}
+}
+
+// mediaScheme answers the scheme word a bearer-shaped call writes. A block naming
+// `auth_prefix` replaces the word entirely, which is how Higgsfield's
+// `Authorization: Key <ID>:<SECRET>` is spoken without a provider case here: the
+// placement is the block's own declaration, not a fact about the core.
+func mediaScheme(media registry.MediaConfig, declared string) string {
+	if prefix := strings.TrimSpace(media.AuthPrefix); prefix != "" {
+		return prefix
+	}
+	if declared == "token" {
+		return "Token"
+	}
+	return "Bearer"
 }
 
 // applyPlayHT splits PlayHT's `userId:apiKey` credential into the two headers

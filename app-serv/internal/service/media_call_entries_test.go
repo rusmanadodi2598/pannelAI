@@ -12,8 +12,14 @@ package service
 
 import "github.com/rusmanadodi2598/pannelAI/app-serv/internal/registry"
 
-// mediaCallEntries is the registry the media call tests read.
+// mediaCallEntries is the registry the media call tests read: the non-video
+// providers, plus the async job providers in media_call_entries_video_test.go.
 func mediaCallEntries() []registry.Provider {
+	return append(mediaCallCoreEntries(), mediaCallVideoEntries()...)
+}
+
+// mediaCallCoreEntries are the providers whose kinds answer in one call.
+func mediaCallCoreEntries() []registry.Provider {
 	return []registry.Provider{
 		{
 			ID: "openai", Display: registry.Display{Name: "OpenAI"}, Priority: 1, Category: "apikey",
@@ -178,59 +184,6 @@ func mediaCallEntries() []registry.Provider {
 				registry.MediaVideo: {
 					BaseURL:  "https://openrouter.ai/api/v1/videos",
 					AuthType: registry.AuthAPIKey, AuthHeader: "bearer", Format: "openai",
-				},
-			},
-		},
-		{
-			// The xAI shape is the default video plan: the creation POST lands
-			// on the collection's /generations.
-			ID: "xai", Display: registry.Display{Name: "xAI"}, Priority: 14, Category: "apikey",
-			Media: registry.MediaConfigs{
-				registry.MediaVideo: {
-					BaseURL:  "https://api.x.ai/v1/videos",
-					AuthType: registry.AuthAPIKey, AuthHeader: "bearer", Format: "openai",
-				},
-			},
-		},
-		{
-			// tokenrouter declares its collection with the action already in the
-			// base URL, so its creation posts there as it stands.
-			ID: "tokenrouter", Display: registry.Display{Name: "TokenRouter"}, Priority: 15, Category: "apikey",
-			Media: registry.MediaConfigs{
-				registry.MediaVideo: {
-					BaseURL:  "https://api.tokenrouter.com/v1/video/generations",
-					AuthType: registry.AuthAPIKey, AuthHeader: "bearer", Format: "openai",
-				},
-			},
-		},
-		{
-			// Agnes retrieves a job from /agnesapi on the same host rather than
-			// from the create collection, so its dialect carries a poll builder
-			// (media_video_agnes.go).
-			ID: "agnes", Display: registry.Display{Name: "Agnes AI"}, Priority: 17, Category: "apikey",
-			Media: registry.MediaConfigs{
-				registry.MediaImage: {
-					BaseURL:  "https://apihub.agnes-ai.com/v1/images/generations",
-					AuthType: registry.AuthAPIKey, AuthHeader: "bearer", Format: "openai",
-					// The knobs Agnes names for itself, which the canonical
-					// contract does not: the allowlist lets them through.
-					BodyFields: []string{"image", "return_base64", "extra_body"},
-				},
-				registry.MediaVideo: {
-					BaseURL:  "https://apihub.agnes-ai.com/v1/videos",
-					AuthType: registry.AuthAPIKey, AuthHeader: "bearer", Format: "openai",
-				},
-			},
-		},
-		{
-			// vertex names the project, location, and model in the path and
-			// mints a bearer from the stored service-account JSON, so its
-			// dialect needs its own request builders (media_video_vertex.go).
-			ID: "vertex", Display: registry.Display{Name: "Vertex AI"}, Priority: 16, Category: "freeTier",
-			Media: registry.MediaConfigs{
-				registry.MediaVideo: {
-					BaseURL:  "https://aiplatform.googleapis.com",
-					AuthType: registry.AuthServiceAccount, AuthHeader: "bearer", Format: "vertex",
 				},
 			},
 		},

@@ -89,6 +89,10 @@ func mediaFormatSupported(kind domain.MediaKind, format string) bool {
 		return kind == domain.MediaKindTTS
 	case "vertex":
 		return kind == domain.MediaKindVideo
+	case "higgsfield":
+		// One provider, two kinds, one shape: both are async jobs created at the
+		// model path and read back at one status route, so the image route waits.
+		return kind == domain.MediaKindImage || kind == domain.MediaKindVideo
 	default:
 		return false
 	}

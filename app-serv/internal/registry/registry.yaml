@@ -3144,6 +3144,76 @@ providers:
       - llm
       - image
       - video
+  - id: higgsfield
+    priority: 345
+    alias: hgs
+    aliases:
+      - higgsfield-ai
+    ui_alias: higgsfield
+    category: apikey
+    passthrough_models: true
+    display:
+      name: Higgsfield AI
+      icon: hub
+      color: "#1F2937"
+      text_icon: HF
+      website: https://higgsfield.ai
+      notice:
+        text: Image and video generation by model path. The key is the console's
+          `KEY_ID:KEY_SECRET` pair, copied as one value.
+        api_key_url: https://higgsfield.ai/activate/console
+    transport:
+      format: higgsfield
+      base_url: https://api.higgsfield.ai
+    media:
+      image:
+        base_url: https://api.higgsfield.ai
+        auth_type: apikey
+        auth_header: bearer
+        auth_prefix: Key
+        format: higgsfield
+        timeout_ms: 300000
+        upload_url: /files/generate-upload-url
+        estimate_prefix: /estimate
+        body_fields:
+          - prompt
+          - image_urls
+          - refs
+          - aspect_ratio
+          - resolution
+          - num_images
+          - quality
+          - style
+          - seed
+          - moderation
+          - preset_id
+          - upscale
+      video:
+        base_url: https://api.higgsfield.ai
+        auth_type: apikey
+        auth_header: bearer
+        auth_prefix: Key
+        format: higgsfield
+        poll_url: /requests
+        upload_url: /files/generate-upload-url
+        estimate_prefix: /estimate
+        body_fields:
+          - prompt
+          - image_url
+          - image_urls
+          - refs
+          - aspect_ratio
+          - resolution
+          - duration
+          - num_frames
+          - seed
+          - camera_type
+          - shots
+          - style
+          - motion
+    service_kinds:
+      - image
+      - video
   - id: zed
     priority: 999
     alias: zd

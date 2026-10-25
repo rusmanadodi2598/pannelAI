@@ -1,0 +1,90 @@
+// Package service implements the management-plane use cases of app-serv.
+//
+// @file      internal/service/media_image_higgsfield_test.go
+// @for       The image route waiting on a Higgsfield drawing job before it answers the caller.
+// @uses      context, internal/dataplane, internal/schema, strings, testing, time.
+// @reason    This is the one media route that turns an async provider into a synchronous answer, so the two things worth pinning are that the caller receives the asset rather than a job id, and that a terminal state the vendor names (a moderation refusal) reaches the caller as the vendor's own reason instead of a timeout. The ceiling itself is asserted without waiting on a clock.
+// @author    Dodi Rusmana <rusmanadodi@kentangtech.com>
+// @layer     service
+// @stability stable
+// @since     2026-10-25
+package service
+
+import (
+	"context"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/rusmanadodi2598/pannelAI/app-serv/internal/dataplane"
+	"github.com/rusmanadodi2598/pannelAI/app-serv/internal/schema"
+)
+
+// TestMediaCallService_GenerateImageWaitsForAHiggsfieldJob pins the wait: a
+// creation, a poll that is still working, and a poll that carries the asset.
+func TestMediaCallService_GenerateImageWaitsForAHiggsfieldJob(t *testing.T) {
+	svc, caller, router := mediaCallFixture(t)
+	caller.answers = []dataplane.MediaResponse{
+		{Status: 200, Body: []byte(`{"request_id":"req-9","status":"queued"}`)},
+		{Status: 200, Body: []byte(`{"status":"in_progress"}`)},
+		{Status: 200, Body: []byte(`{"status":"completed","images":[{"url":"https://cdn.example.com/a.png"}]}`)},
+	}
+
+	response, _, err := svc.GenerateImage(context.Background(), schema.ImageRequest{
+		Model: "higgsfield/marketing-studio/image", Prompt: "a cat",
+	}, []byte(`{"model":"higgsfield/marketing-studio/image","prompt":"a cat","aspect_ratio":"16:9"}`), "gky_test")
+	if err != nil {
+		t.Fatalf("GenerateImage() error = %v", err)
+	}
+	if len(response.Data) != 1 || response.Data[0].URL != "https://cdn.example.com/a.png" {
+		t.Fatalf("response = %+v, want the finished asset in the OpenAI envelope", response)
+	}
+	if response.Provider != "higgsfield" || response.Model != "marketing-studio/image" {
+		t.Fatalf("response = %+v, want the answering provider stamped", response)
+	}
+	if len(caller.requests) != 3 {
+		t.Fatalf("upstream calls = %d, want one creation and two polls", len(caller.requests))
+	}
+	poll := caller.requests[1]
+	if poll.Method != "GET" || poll.URL != "https://api.higgsfield.ai/requests/req-9/status" {
+		t.Fatalf("poll = %s %s, want the status route for the id the creation named", poll.Method, poll.URL)
+	}
+	// The polls are the gateway waiting on its own account: one client call is one
+	// health report, which is the creation's.
+	if router.successes != 1 {
+		t.Fatalf("health successes = %d, want the creation alone", router.successes)
+	}
+}
+
+// TestMediaCallService_GenerateImageReportsAHiggsfieldRefusal pins that a terminal
+// state the vendor names reaches the caller as that state, not as a timeout.
+func TestMediaCallService_GenerateImageReportsAHiggsfieldRefusal(t *testing.T) {
+	svc, caller, _ := mediaCallFixture(t)
+	caller.answers = []dataplane.MediaResponse{
+		{Status: 200, Body: []byte(`{"request_id":"req-9","status":"queued"}`)},
+		{Status: 200, Body: []byte(`{"status":"nsfw"}`)},
+	}
+
+	_, _, err := svc.GenerateImage(context.Background(), schema.ImageRequest{
+		Model: "higgsfield/marketing-studio/image", Prompt: "a cat",
+	}, []byte(`{"model":"higgsfield/marketing-studio/image","prompt":"a cat"}`), "gky_test")
+	if err == nil || !strings.Contains(err.Error(), "nsfw") {
+		t.Fatalf("error = %v, want the vendor's moderation state", err)
+	}
+	if strings.Contains(err.Error(), "did not finish") {
+		t.Fatalf("error = %v, want the refusal rather than a timeout", err)
+	}
+}
+
+// TestHiggsfieldImageWait pins that the block's own ceiling owns the wait, and
+// that a block naming none falls back to the documented default.
+func TestHiggsfieldImageWait(t *testing.T) {
+	if got := higgsfieldImageWait(MediaCall{}); got != 5*time.Minute {
+		t.Fatalf("higgsfieldImageWait with no ceiling = %v, want the default", got)
+	}
+	call := MediaCall{}
+	call.Media.TimeoutMS = 300000
+	if got := higgsfieldImageWait(call); got != 5*time.Minute {
+		t.Fatalf("higgsfieldImageWait = %v, want the block's own 300000 ms", got)
+	}
+}

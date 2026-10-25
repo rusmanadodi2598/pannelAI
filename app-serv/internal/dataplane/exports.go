@@ -40,6 +40,13 @@ func UpstreamRejected(status int, message string) error {
 	return wrapDataPlaneError(code, message, nil)
 }
 
+// UpstreamTimeout reports an upstream that is still working past the wait the
+// route can hold: the job may finish, but the caller has to decide for itself
+// whether to ask again.
+func UpstreamTimeout(message string) error {
+	return dataPlaneError(CodeUpstreamTimeout, message)
+}
+
 // InternalError reports a failure the client cannot act on.
 func InternalError(message string, cause error) error { return internalError(message, cause) }
 

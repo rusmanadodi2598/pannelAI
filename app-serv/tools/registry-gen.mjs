@@ -773,6 +773,92 @@ const APP_SERV_PROVIDER_ENTRIES = {
     videoConfig: { base_url: "https://apihub.agnes-ai.com/v1/videos" },
     serviceKinds: ["llm", "image", "video"],
   },
+  // Higgsfield is the drawing and animating service motionStory's built-in path
+  // uses today (measured 2026-10-25 against https://api.higgsfield.ai). Both of
+  // its media kinds are async jobs created at the model path itself
+  // (`POST /marketing-studio/image/sunburst`) and read back at
+  // `GET /requests/<id>/status`, and a reference image is uploaded through a
+  // presigned slot rather than a body field. Its catalog is 48 slash-carrying
+  // model paths whose parameter sets change, so the entry passes ids through
+  // rather than duplicating a list the vendor does not publish as a feed; the
+  // transport format is `higgsfield`, which the chat plane reports as needing a
+  // connector, so a chat request naming it is refused by name rather than
+  // dialed at an API that serves no chat.
+  higgsfield: {
+    priority: 345,
+    alias: "hgs",
+    aliases: ["higgsfield-ai"],
+    uiAlias: "higgsfield",
+    category: "apikey",
+    passthroughModels: true,
+    display: {
+      name: "Higgsfield AI",
+      icon: "hub",
+      color: "#1F2937",
+      textIcon: "HF",
+      website: "https://higgsfield.ai",
+      notice: {
+        text: "Image and video generation by model path. The key is the console's `KEY_ID:KEY_SECRET` pair, copied as one value.",
+        api_key_url: "https://higgsfield.ai/activate/console",
+      },
+    },
+    transport: {
+      format: "higgsfield",
+      base_url: "https://api.higgsfield.ai",
+    },
+    imageConfig: {
+      base_url: "https://api.higgsfield.ai",
+      auth_type: "apikey",
+      auth_header: "bearer",
+      auth_prefix: "Key",
+      format: "higgsfield",
+      // A drawing is a job here, so this is how long the image route may hold the
+      // caller's request while it waits for the asset.
+      timeout_ms: 300000,
+      upload_url: "/files/generate-upload-url",
+      estimate_prefix: "/estimate",
+      body_fields: [
+        "prompt",
+        "image_urls",
+        "refs",
+        "aspect_ratio",
+        "resolution",
+        "num_images",
+        "quality",
+        "style",
+        "seed",
+        "moderation",
+        "preset_id",
+        "upscale",
+      ],
+    },
+    videoConfig: {
+      base_url: "https://api.higgsfield.ai",
+      auth_type: "apikey",
+      auth_header: "bearer",
+      auth_prefix: "Key",
+      format: "higgsfield",
+      poll_url: "/requests",
+      upload_url: "/files/generate-upload-url",
+      estimate_prefix: "/estimate",
+      body_fields: [
+        "prompt",
+        "image_url",
+        "image_urls",
+        "refs",
+        "aspect_ratio",
+        "resolution",
+        "duration",
+        "num_frames",
+        "seed",
+        "camera_type",
+        "shots",
+        "style",
+        "motion",
+      ],
+    },
+    serviceKinds: ["image", "video"],
+  },
 };
 
 // APP_SERV_MODEL_KINDS narrows a provider's catalog to the model kinds this

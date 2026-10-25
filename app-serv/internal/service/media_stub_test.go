@@ -25,13 +25,22 @@ import (
 type stubMediaCaller struct {
 	requests []dataplane.MediaRequest
 	answer   dataplane.MediaResponse
-	failure  error
+	// answers, when set, are consumed one per call: a route that waits on a job
+	// makes several calls, and a test has to answer the creation and the polls
+	// differently.
+	answers []dataplane.MediaResponse
+	failure error
 }
 
 func (c *stubMediaCaller) Do(_ context.Context, request dataplane.MediaRequest) (dataplane.MediaResponse, error) {
 	c.requests = append(c.requests, request)
 	if c.failure != nil {
 		return dataplane.MediaResponse{}, c.failure
+	}
+	if len(c.answers) > 0 {
+		next := c.answers[0]
+		c.answers = c.answers[1:]
+		return next, nil
 	}
 	return c.answer, nil
 }

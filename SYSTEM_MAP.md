@@ -475,7 +475,7 @@ Tujuh rute data plane media (`/audio/speech`, `/audio/transcriptions`, `/audio/v
   Itu jawaban yang jujur, bukan regresi: akun yang kredensialnya baru ditolak akan menolak poll yang sama, dan
   membayar satu round trip penuh upstream untuk mengetahuinya lagi adalah tepat yang breaker ini hentikan;
   job-nya tidak hilang, karena panel mem-poll ulang dan window-nya kedaluwarsa oleh jamnya sendiri.
-  Lima dialect hidup di satu tabel (`media_video_plan.go`): default xAI, `openrouter`,
+  Enam dialect hidup di satu tabel (`media_video_plan.go`): default xAI, `openrouter`,
   `tokenrouter`, `vertex` (Veo) yang menerjemahkan dua arah → `:predictLongRunning` dengan body
   `{instances, parameters}` di bawah project/location endpoint, poll `:fetchPredictOperation` dengan
   `{operationName}`, dan `task_id` berupa operation name base64url satu segmen dengan decode ber-anchor,
@@ -483,6 +483,15 @@ Tujuh rute data plane media (`/audio/speech`, `/audio/transcriptions`, `/audio/v
   di host yang sama. Poll Agnes tidak membawa model sedangkan task keyframe/reference menolak tanpanya,
   jadi `task_id` yang dikembalikan create meng-encode video id + model (base64url) dan poll men-decode
   keduanya; video id mentah tetap diterima untuk mode text yang tidak butuh model.
+  dan `higgsfield` yang create-nya POST ke path model itu sendiri
+  (`https://api.higgsfield.ai/<model path>`, dengan `Idempotency-Key` buatan gateway karena POST ulang tanpa
+  key menciptakan job berbayar kedua) dan poll-nya `GET /requests/<id>/status`. Bidang image punya tabel
+  dialect sendiri (`media_image_plan.go`): `agnes` mengeja ulang ukuran jadi tier + ratio dan memindahkan
+  `response_format` ke flag `return_base64`, `higgsfield` memakai builder create yang sama dengan video dan
+  `jobAnswer` sehingga route image menunggu asset-nya (`awaitImageJob`, di-batasi `timeout_ms` blok, poll
+  internal memakai `caller.Do` langsung supaya satu request klien tetap satu baris usage). Kredensial
+  provider terakhir ditulis dengan skema `Key`, yang dideklarasikan lewat `auth_prefix` blok media, bukan
+  sebagai kasus per-provider di Go.
   `vertex` memakai kredensial `service_account`: `mintCredential` (seam `bindCredential`) menukar JSON SA
   menjadi bearer (assertion RS256 → grant jwt-bearer, cache ber-buffer) sebelum setiap fase, lewat klien
   egress-guard yang sama dengan upstream lain.

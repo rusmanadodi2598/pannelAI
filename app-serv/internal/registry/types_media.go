@@ -43,13 +43,26 @@ const (
 // (`auth_header: key`) cannot be sent as a header at all, so a caller that
 // assumed a header would authenticate incorrectly rather than fail loudly.
 type MediaConfig struct {
-	BaseURL           string            `yaml:"base_url"`
-	AuthType          string            `yaml:"auth_type"`
-	AuthHeader        string            `yaml:"auth_header"`
-	Format            string            `yaml:"format"`
-	DefaultModel      string            `yaml:"default_model"`
-	Method            string            `yaml:"method"`
-	PollURL           string            `yaml:"poll_url"`
+	BaseURL    string `yaml:"base_url"`
+	AuthType   string `yaml:"auth_type"`
+	AuthHeader string `yaml:"auth_header"`
+	// AuthPrefix replaces the scheme a bearer call would write, for a provider
+	// whose Authorization value carries a different one. Higgsfield reads
+	// `Key <KEY_ID>:<KEY_SECRET>`, and a credential sent as `Bearer` of the same
+	// text is refused with a 401 that looks like a broken key.
+	AuthPrefix   string `yaml:"auth_prefix"`
+	Format       string `yaml:"format"`
+	DefaultModel string `yaml:"default_model"`
+	Method       string `yaml:"method"`
+	PollURL      string `yaml:"poll_url"`
+	// UploadURL and EstimatePrefix name the two routes a media provider carries
+	// beside generation: Higgsfield reads a presigned slot for a reference image
+	// and a cost estimate for a payload, and a client that reaches either through
+	// the gateway needs neither the vendor's shape nor a second credential. They
+	// are declared here so the paths stay out of Go, where a per-provider string
+	// would be a second copy of what the registry already owns.
+	UploadURL         string            `yaml:"upload_url"`
+	EstimatePrefix    string            `yaml:"estimate_prefix"`
 	TimeoutMS         int               `yaml:"timeout_ms"`
 	CostPerQuery      float64           `yaml:"cost_per_query"`
 	FreeMonthlyQuota  int               `yaml:"free_monthly_quota"`

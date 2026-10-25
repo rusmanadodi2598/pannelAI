@@ -734,6 +734,19 @@ shape, because the vendor says an unsupported size is normalized rather than ref
 `reference_images` is sent under the name `image`. A tier the caller wrote itself, and a shape the table does not
 list, are forwarded as written rather than guessed at.
 
+Higgsfield is the second dialect and the first whose image kind is a job: the generation is posted to the model
+path itself (`POST https://api.higgsfield.ai/marketing-studio/image/sunburst`, with an `Idempotency-Key` the
+gateway generates because a retried POST would otherwise create a second paid job), and both kinds are read back
+at `GET /requests/<id>/status`. The image route waits for the asset, bounded by the block's own `timeout_ms`, and
+answers the OpenAI envelope: a client that asked for a picture receives a picture, because handing it a job id
+would put this provider's shape back on the client's side. Its credential is the console's `KEY_ID:KEY_SECRET`
+pair under the `Key` scheme, which the block declares with `auth_prefix` rather than a provider case in Go. The
+model paths carry slashes and the vendor publishes no model feed, so the entry passes ids through instead of
+cataloguing them, and its transport format is `higgsfield`, which the chat plane reports as needing a connector:
+a chat request naming this provider is refused by name rather than dialed at an API that serves no chat. Its
+presigned upload route is not exposed yet, because the destination it PUTs to comes from an upstream response
+body rather than the registry, which the egress policy (`docs/RULLES/SSRF.md`) does not cover.
+
 A provider format without an adapter remains an explicit `PROVIDER_NOT_ROUTABLE` refusal naming the
 format; this is the incremental G5 boundary, not a claim that all reference adapters are present. Five
 formats stay on that boundary, registered as G21 in the P2 gap register: AssemblyAI STT (upload →
@@ -1792,3 +1805,10 @@ size becomes the tier and named shape the provider publishes (`media_size.go`, `
 `response_format: b64_json` becomes the `return_base64` flag, and `reference_images` travels as `image`. The
 Agnes image block declares those three in `body_fields` so a caller that writes the provider's own spelling is
 forwarded rather than filtered. Providers absent from the table keep receiving the OpenAI body unchanged._
+
+_Changelog 2026-10-25 (Higgsfield): §7.10 gains a second image dialect and a fourth video dialect. The provider is
+an app-serv entry (the reference carries no row for it): generations are posted to the model path, read back at
+`/requests/<id>/status`, and its image kind is a job, so the image route waits for the asset within the block's
+`timeout_ms`. `MediaConfig` gained `auth_prefix` (the `Key` scheme, declared rather than coded) and
+`upload_url`/`estimate_prefix`; the upload route is declared but not served, because its PUT destination comes
+from an upstream body and `docs/RULLES/SSRF.md` covers registry- and operator-supplied destinations only._

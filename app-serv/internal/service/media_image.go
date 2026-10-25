@@ -43,6 +43,13 @@ func (s *MediaCallService) GenerateImage(ctx context.Context, req schema.ImageRe
 	if err != nil {
 		return schema.MediaGenerationResponse{}, call.Outcome(), err
 	}
+	if plan.jobAnswer {
+		// The provider answered a job, so the route waits for the asset it owes.
+		response, err := s.awaitImageJob(ctx, call, answer.Body)
+		response.Provider = call.ProviderID
+		response.Model = call.UpstreamModel
+		return response, call.Outcome(), err
+	}
 	normalized, err := normalizeGeneration(answer.Body)
 	normalized.Provider = call.ProviderID
 	normalized.Model = call.UpstreamModel

@@ -27,12 +27,17 @@ type imagePlan struct {
 	// dialect. Nil keeps the canonical body, which is what an OpenAI-compatible
 	// endpoint reads directly.
 	create imageRequestBuilder
+	// jobAnswer says this provider's generation answers a job rather than the
+	// asset itself, so the route waits for the asset before it answers the
+	// caller. Higgsfield draws through the same status route its clips use.
+	jobAnswer bool
 }
 
 // imagePlans is the per-provider table. A provider the table does not name speaks
 // the OpenAI image shape, which is the contract's own default.
 var imagePlans = map[string]imagePlan{
-	"agnes": {create: buildAgnesImageRequest},
+	"agnes":      {create: buildAgnesImageRequest},
+	"higgsfield": {create: buildHiggsfieldImageCreation, jobAnswer: true},
 }
 
 // imagePlanFor answers one provider's dialect, defaulting to OpenAI.
