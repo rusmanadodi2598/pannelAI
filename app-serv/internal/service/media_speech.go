@@ -2,7 +2,7 @@
 //
 // @file      internal/service/media_speech.go
 // @for       How one §7.10 speech call is shaped: the per-format request builders, the answer readers, and the output label.
-// @uses      internal/dataplane, internal/registry, internal/schema, encoding/json, strings.
+// @uses      internal/dataplane, internal/registry, internal/schema.
 // @reason    Every speech provider answers in its own shape, so the route needs one place that says which payload each format expects and how its answer is read. Keeping the dispatch here means a new adapter is one case plus its own file, and media_audio.go keeps the routes inside the AGENTS.md §1.1 line budget.
 // @author    Dodi Rusmana <rusmanadodi@kentangtech.com>
 // @layer     service
@@ -11,7 +11,6 @@
 package service
 
 import (
-	"encoding/json"
 	"strings"
 
 	"github.com/rusmanadodi2598/pannelAI/app-serv/internal/dataplane"
@@ -46,45 +45,11 @@ func speechRequest(call MediaCall, req schema.SpeechRequest) (dataplane.MediaReq
 	}, nil
 }
 
-// buildSpeechPayload dispatches on the format the provider's block declares. An
-// empty declaration and `openai` are the OpenAI body this route serves natively;
-// every other format is a provider-specific builder in its own file.
+// buildSpeechPayload asks the format's own plan for the request. An empty
+// declaration and `openai` are the OpenAI body this route serves natively; every
+// other format is a builder in the table (media_audio_plan.go).
 func buildSpeechPayload(call MediaCall, req schema.SpeechRequest) (speechPayload, error) {
-	var payload speechPayload
-	var err error
-	switch mediaFormat(call.Media) {
-	case "nvidia-tts":
-		payload.body, err = json.Marshal(nvidiaSpeechRequest(req, call.UpstreamModel))
-	case "cartesia":
-		var headers map[string]string
-		var body cartesiaSpeechBody
-		body, headers = cartesiaSpeechRequest(req, call.UpstreamModel)
-		payload.headers = headers
-		payload.body, err = json.Marshal(body)
-	case "elevenlabs":
-		payload, err = elevenLabsSpeechPayload(req, call)
-	case "minimax-tts":
-		payload.body, err = json.Marshal(minimaxSpeechRequest(req, call.UpstreamModel))
-	case "inworld":
-		payload.body, err = json.Marshal(inworldSpeechRequest(req, call.UpstreamModel))
-	case "playht":
-		payload.headers = map[string]string{"Accept": "audio/mpeg"}
-		payload.body, err = json.Marshal(playhtSpeechRequest(req, call.UpstreamModel))
-	case "coqui":
-		payload.body, err = json.Marshal(coquiSpeechRequest(req))
-	case "tortoise":
-		payload.body, err = json.Marshal(tortoiseSpeechRequest(req))
-	case "gemini-tts":
-		payload, err = geminiSpeechPayload(req, call)
-	default:
-		payload.body, err = json.Marshal(schema.SpeechBody{
-			Model:          call.UpstreamModel,
-			Input:          req.Input,
-			Voice:          schema.SpeechVoice(req),
-			ResponseFormat: strings.TrimSpace(req.ResponseFormat),
-			Speed:          req.Speed,
-		})
-	}
+	payload, err := audioPlanFor(mediaFormat(call.Media)).build(call, req)
 	if err != nil {
 		return speechPayload{}, speechBuildError(err)
 	}
@@ -103,21 +68,10 @@ func speechBuildError(err error) error {
 
 // speechReader reports how a provider's speech answer is read into the bytes the
 // route returns. A nil reader means the answer already is those bytes; the
-// providers that answer base64, hex, or raw PCM inside JSON name their reader
-// here, and one that answers an empty body is refused rather than served.
+// providers that answer base64, hex, or raw PCM inside JSON name their reader in
+// the table, and one that answers an empty body is refused rather than served.
 func speechReader(call MediaCall) mediaAnswerReader {
-	switch mediaFormat(call.Media) {
-	case "minimax-tts":
-		return minimaxSpeechAnswer
-	case "inworld":
-		return inworldSpeechAnswer
-	case "gemini-tts":
-		return geminiSpeechAnswer
-	case "elevenlabs", "playht", "coqui", "tortoise":
-		return requireSpeechAudio
-	default:
-		return nil
-	}
+	return audioPlanFor(mediaFormat(call.Media)).read
 }
 
 // requireSpeechAudio refuses a 2xx answer that carries no audio at all: an
@@ -135,12 +89,8 @@ func requireSpeechAudio(_ int, body []byte) ([]byte, error) {
 // its upstream for exactly that; the OpenAI-shaped path follows the client's
 // requested format or its mp3 default.
 func (c MediaCall) SpeechOutputFormat(req schema.SpeechRequest) string {
-	switch mediaFormat(c.Media) {
-	case "nvidia-tts", "coqui", "tortoise", "gemini-tts":
-		return "wav"
-	case "cartesia", "elevenlabs", "minimax-tts", "inworld", "playht":
-		return "mp3"
-	default:
-		return schema.SpeechFormat(req)
+	if format := audioPlanFor(mediaFormat(c.Media)).outputFormat; format != "" {
+		return format
 	}
+	return schema.SpeechFormat(req)
 }

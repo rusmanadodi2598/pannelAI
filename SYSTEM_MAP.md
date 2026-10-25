@@ -510,11 +510,13 @@ Tujuh rute data plane media (`/audio/speech`, `/audio/transcriptions`, `/audio/v
   diteruskan apa adanya, gambar ke `{created, data:[...]}`, search dari nama parameter yang dideklarasikan
   registry (`query_param`/`max_results_param`), voices dari `voices:` registry.
 - adapter per format tinggal di `internal/service/media_*.go` dan menyentuh empat seam: gate format
-  (`media_shape.go`), pembangun payload (`media_speech.go` plus satu file per provider), pembaca jawaban
-  (`mediaAnswerReader`, dipanggil `Perform` sebelum amplop dibangun), dan label output
-  (`SpeechOutputFormat`). Provider yang menaruh model atau voice di path memakai `dataplane.MediaPath`;
+  (`media_shape.go`), satu tabel dialect per kind yang menjawab pembangun payload, pembaca jawaban, dan label
+  output (`media_audio_plan.go` untuk speech, `media_image_plan.go` untuk gambar, `media_video_plan.go` untuk
+  video), dengan pembangun dan pembaca tiap provider di file sendiri. Tabel menjawab tiga pertanyaan itu
+  sekaligus supaya format yang diterima gate tidak bisa punya builder tapi tidak punya pembaca, atau
+  sebaliknya. Provider yang menaruh model atau voice di path memakai `dataplane.MediaPath`;
   kredensial non-bearer (`basic`, `playht`, header yang dideklarasikan registry) ditangani
-  `media_credential.go`. Dua belas format sudah punya adapter (sebelas STT/TTS plus `vertex` untuk video);
+  `media_credential.go`. Tiga belas format sudah punya adapter (sebelas STT/TTS, `vertex` untuk video, dan `higgsfield` untuk gambar sekaligus video);
   lima masih ditolak dengan nama karena satu
   panggilan butuh lebih dari satu request (G21: AssemblyAI, AWS Polly, Edge TTS, Google TTS, Local Device).
 

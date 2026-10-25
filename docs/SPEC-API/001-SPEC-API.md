@@ -1812,3 +1812,11 @@ an app-serv entry (the reference carries no row for it): generations are posted 
 `timeout_ms`. `MediaConfig` gained `auth_prefix` (the `Key` scheme, declared rather than coded) and
 `upload_url`/`estimate_prefix`; the upload route is declared but not served, because its PUT destination comes
 from an upstream body and `docs/RULLES/SSRF.md` covers registry- and operator-supplied destinations only._
+
+_Changelog 2026-10-25 (speech dialects): §7.10's speech route answers its three per-format questions from one
+table (`media_audio_plan.go`) instead of three parallel switches, the way the image and video routes already do.
+No adapter's payload, reader, or output label changed; the table is the same rule with one place to add a
+format, and `TestAudioPlans_CoverEveryAcceptedSpeechFormat` fails when the gate accepts a format the table does
+not name. The STT route keeps forwarding its answer verbatim: that behavior is the contract for
+`response_format` passthrough, and a second answer shape on the same route would split the standard rather than
+unify it._
