@@ -40,8 +40,10 @@ func TestMediaCallService_Perform(t *testing.T) {
 			wantCode: dataplane.CodeRateLimited, wantFailures: 1,
 		},
 		{
+			// A 400 is the upstream refusing this body, which is what the chat plane
+			// already reports; the media route used to call it a 502 outage.
 			name: "a rejected upstream", answer: dataplane.MediaResponse{Status: 400, Body: []byte(`{"message":"bad model"}`)},
-			wantCode: dataplane.CodeUpstreamError, wantFailures: 1,
+			wantCode: dataplane.CodeUpstreamRejected, wantFailures: 1,
 		},
 		{
 			name: "an unreachable upstream", failure: errors.New("connection refused"),
@@ -118,6 +120,73 @@ func TestNewMediaCallService_RequiresDeps(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			if _, err := NewMediaCallService(tc.deps); err == nil {
 				t.Fatal("NewMediaCallService() accepted incomplete deps")
+			}
+		})
+	}
+}
+
+// TestMediaCallService_PerformClassifiesAnAgnesRefusal pins that a media refusal
+// reaches the health model as the thing the vendor said rather than as the status
+// that carried it. Both cases were measured on a live account: the 403 names a
+// model the account cannot afford while the same key keeps serving the free
+// models, and the 503 is a video queue that empties in seconds. Before the
+// classification the first parked a working credential as an auth failure and the
+// second reached the client as a 502 outage.
+func TestMediaCallService_PerformClassifiesAnAgnesRefusal(t *testing.T) {
+	tests := []struct {
+		name          string
+		status        int
+		body          string
+		wantCode      string
+		wantClass     domain.KeyFailureClass
+		wantAction    domain.FailureAction
+		wantSignature string
+		wantReason    string
+	}{
+		{
+			name: "a paid model on a spent account rotates without parking the key", status: 403,
+			body:     `{"error":{"code":"insufficient_user_quota","message":"insufficient user quota"}}`,
+			wantCode: dataplane.CodeBillingExhausted, wantClass: domain.KeyFailureBilling,
+			wantAction: domain.FailureActionRotate, wantSignature: "agnes.model-quota",
+			wantReason: "insufficient user quota",
+		},
+		{
+			name: "a full video queue is a short backoff, not an outage", status: 503,
+			body:     `{"error":{"code":"video_queue_full","message":"video queue is full, please retry later"}}`,
+			wantCode: dataplane.CodeRateLimited, wantClass: domain.KeyFailureRateLimit,
+			wantAction: domain.FailureActionPark, wantSignature: "agnes.video-queue-full",
+			wantReason: "video queue is full, please retry later",
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			svc, caller, router := mediaCallFixture(t)
+			caller.answer = dataplane.MediaResponse{Status: tc.status, Body: []byte(tc.body)}
+
+			call, err := svc.Prepare(context.Background(), "agnes/agnes-image-2.5-flash", domain.MediaKindImage, nil)
+			if err != nil {
+				t.Fatalf("Prepare() error = %v", err)
+			}
+			_, err = svc.Perform(context.Background(), call, dataplane.MediaRequest{Body: []byte(`{}`)}, "gky_test", nil)
+			if failure := dataplane.AsError(err); failure.Code != tc.wantCode {
+				t.Fatalf("code = %s (err %v), want %s", failure.Code, err, tc.wantCode)
+			}
+			if len(router.classes) != 1 {
+				t.Fatalf("classes = %v, want one health report", router.classes)
+			}
+			if router.classes[0] != tc.wantClass {
+				t.Fatalf("parking class = %q, want %q", router.classes[0], tc.wantClass)
+			}
+			rest := router.rests[0]
+			if rest.SignatureID != tc.wantSignature {
+				t.Fatalf("signature = %q, want %q", rest.SignatureID, tc.wantSignature)
+			}
+			if action := rest.ActionFor(router.classes[0]); action != tc.wantAction {
+				t.Fatalf("walk action = %q, want %q", action, tc.wantAction)
+			}
+			if router.failures[0] != tc.wantReason {
+				t.Fatalf("recorded reason = %q, want the vendor's own message %q", router.failures[0], tc.wantReason)
 			}
 		})
 	}

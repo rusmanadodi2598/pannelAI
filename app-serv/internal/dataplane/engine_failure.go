@@ -146,40 +146,47 @@ func keepsWalking(action domain.FailureAction, code string) bool {
 // is UPSTREAM_ERROR.
 func (e *Engine) translateCallError(err error) error {
 	if failure, ok := AsUpstreamError(err); ok {
-		code := CodeUpstreamError
-		class := failureClass(err)
-		switch class {
-		case domain.KeyFailureQuota:
-			// A spent allowance is reported as the account's own condition and
-			// not as the throttle its status claims: a client that backs off for
-			// five minutes and retries is spending a request the vendor has
-			// already refused for the rest of the period.
-			code = CodeBillingExhausted
-		case domain.KeyFailureRateLimit:
-			// The class decides what the client is told: Qoder wraps its queue in a
-			// 403, and a 403 would tell the client its credential broke.
-			code = CodeRateLimited
-		case domain.KeyFailureBilling:
-			// Named rather than folded into UPSTREAM_ERROR, so a client's retry policy
-			// and the panel both see nothing can serve until credit is bought.
-			code = CodeBillingExhausted
-		case domain.KeyFailureRequest:
-			// The upstream refused this request itself (context overflow, an
-			// unsupported parameter): the same body would be refused by every
-			// other credential, so the chain stops and the client sees the
-			// refusal.
-			code = CodeUpstreamRejected
-		}
-		failureErr := wrapDataPlaneError(code, failure.Message, err)
-		// The vendor's wait is handed on, bounded by the same ceiling the park
-		// uses: a client told to come back in a day by a gateway that parks the
-		// credential for five minutes is being lied to twice about one number.
-		if wait := failureRetryAfter(err); wait > 0 {
-			failureErr.RetryAfter = clampRetrySeconds(wait)
-		}
-		return failureErr
+		return clientErrorFor(failure)
 	}
 	return err
+}
+
+// clientErrorFor renders one classified refusal as the error its caller answers
+// with. The rule lives here alone, because the media plane reaches the same
+// refusals through its own transport: a route that reported a vendor's queue as
+// an outage is a route whose client retries at the wrong moment.
+func clientErrorFor(failure *UpstreamError) error {
+	code := CodeUpstreamError
+	switch failureClass(failure) {
+	case domain.KeyFailureQuota:
+		// A spent allowance is reported as the account's own condition and
+		// not as the throttle its status claims: a client that backs off for
+		// five minutes and retries is spending a request the vendor has
+		// already refused for the rest of the period.
+		code = CodeBillingExhausted
+	case domain.KeyFailureRateLimit:
+		// The class decides what the client is told: Qoder wraps its queue in a
+		// 403, and a 403 would tell the client its credential broke.
+		code = CodeRateLimited
+	case domain.KeyFailureBilling:
+		// Named rather than folded into UPSTREAM_ERROR, so a client's retry policy
+		// and the panel both see nothing can serve until credit is bought.
+		code = CodeBillingExhausted
+	case domain.KeyFailureRequest:
+		// The upstream refused this request itself (context overflow, an
+		// unsupported parameter): the same body would be refused by every
+		// other credential, so the chain stops and the client sees the
+		// refusal.
+		code = CodeUpstreamRejected
+	}
+	failureErr := wrapDataPlaneError(code, failure.Message, failure)
+	// The vendor's wait is handed on, bounded by the same ceiling the park
+	// uses: a client told to come back in a day by a gateway that parks the
+	// credential for five minutes is being lied to twice about one number.
+	if wait := failureRetryAfter(failure); wait > 0 {
+		failureErr.RetryAfter = clampRetrySeconds(wait)
+	}
+	return failureErr
 }
 
 // clampRetrySeconds is the seconds a client is told to wait, never past the ceiling

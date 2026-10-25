@@ -91,19 +91,26 @@ pernah sampai ke upstream.
   keyframe/reference bergantung padanya; tanpa echo itu poll jatuh ke mode `text`.
 - **R2 (MEDIUM, pass terpisah).** Dokumen registry yang di-commit menyimpang dari generasi penuh di provider
   lain. Selama drift itu ada, regenerasi utuh bukan operasi yang aman.
-- **R3 (MEDIUM, pass terpisah).** Blok image provider lain (`openai`, `xai`, `openrouter`, dan seterusnya)
-  masih tidak menamai kredensial, sehingga media plane mengirim request tanpa bearer. Agnes adalah satu-satunya
-  blok image yang sudah benar.
+- **R3 (closed 2026-10-25).** Blok image provider lain (`openai`, `xai`, `openrouter`, dan seterusnya) tidak
+  menamai kredensial, sehingga media plane mengirim request tanpa bearer. Generator sekarang menulis
+  `IMAGE_AUTH` ke setiap blok image (`tools/registry-gen.mjs`), dan `internal/registry/registry.yaml` sudah
+  disamakan. Dua blok yang bentuknya bukan OpenAI (Gemini dan HuggingFace) menamai `format` mereka sendiri
+  supaya `mediaFormatSupported` menolak dengan nama alih-alih mengirim body OpenAI ke API yang tidak
+  memahaminya. `provider_image_auth_test.go` menjaga tidak ada blok baru yang lolos tanpa kredensial.
 - **R4 (LOW).** `agnes-video-2.5` (non-flash), `agnes-2.5-pro-alpha`, dan `agnes-2.5-pro-beta` terlihat di
   `/v1/models` milik akun ini tetapi tidak didaftarkan: katalog publik tidak menyajikannya dan saldo akun $0
   membuat ketiganya 403. `agnes-3.0-pro` masih "coming soon" di docs.
 - **R5 (LOW, terverifikasi).** Thinking vendor ditulis sebagai `chat_template_kwargs.enable_thinking`, bukan
   dialek reasoning yang diporting. Model tidak ditandai reasoning, jadi gateway tidak menyuntik field itu
   sendiri; klien mengirimnya lewat body dan `reasoning_content` diteruskan balik, sudah diuji lewat gateway.
-- **R6 (MEDIUM, bug klasifikasi).** Agnes menjawab 403 `insufficient_user_quota` untuk model berbayar, dan
+- **R6 (closed 2026-10-25).** Agnes menjawab 403 `insufficient_user_quota` untuk model berbayar, dan
   classifier memark key sebagai `AUTH_INVALID` (`consecutive_auth=1`, `status=error`), padahal key-nya sah.
   Efeknya model gratis ikut `NO_PROVIDER_AVAILABLE` selama jendela park. Bukti: `agnes-2.5-pro-alpha` 403 pada
-  13:35, key langsung `status=error`.
-- **R7 (LOW, perilaku desain).** `video_queue_full` adalah 5xx, jadi key dipark 30s dan percobaan berikutnya
+  13:35, key langsung `status=error`. Sekarang bidang media membaca klasifikasi dari status + header + body lewat
+  `dataplane.ClassifyMediaRefusal`, dan signature `agnes.model-quota` memetakannya ke `BILLING_EXHAUSTED` dengan
+  aksi `rotate`: kunci tidak dipark, model $0 tetap terlayani, dan klien melihat kondisi akun, bukan kredensial.
+- **R7 (closed 2026-10-25).** `video_queue_full` adalah 5xx, jadi key dipark 30s dan percobaan berikutnya
   menjawab `NO_PROVIDER_AVAILABLE`; percobaan berselang-seling 502/503 selama antrean penuh. Ini aturan 5xx
-  yang sudah ada, bukan bug baru, tetapi membuat pesan vendor hilang di separuh percobaan.
+  yang sudah ada, bukan bug baru, tetapi membuat pesan vendor hilang di separuh percobaan. Signature
+  `agnes.video-queue-full` membacanya sebagai throttle dengan cooldown 15 detik, dan klien menerima
+  `RATE_LIMITED` (429) dengan pesan vendor utuh, jadi satu kondisi tidak lagi punya dua bentuk jawaban.

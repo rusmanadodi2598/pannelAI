@@ -48,6 +48,10 @@ type MediaRequest struct {
 type MediaResponse struct {
 	Status int
 	Body   []byte
+	// Header carries the vendor's own response headers, which is where a
+	// Retry-After lives. A media refusal is classified from the status, the body,
+	// and these headers together, exactly as a chat refusal is.
+	Header http.Header
 }
 
 // MediaCaller performs one media request. It is an interface so the embeddings use
@@ -108,7 +112,7 @@ func (t *MediaTransport) Do(ctx context.Context, request MediaRequest) (MediaRes
 	if err != nil {
 		return MediaResponse{}, wrapDataPlaneError(CodeUpstreamError, "the media response could not be read", err)
 	}
-	return MediaResponse{Status: response.StatusCode, Body: body}, nil
+	return MediaResponse{Status: response.StatusCode, Body: body, Header: response.Header}, nil
 }
 
 // methodOrPost reports the configured method, defaulting to POST.

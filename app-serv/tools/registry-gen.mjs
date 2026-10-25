@@ -377,9 +377,23 @@ const APP_SERV_MEDIA_EXTENSIONS = {
 // account token (videoCore.js:39-45). app-serv authenticates vertex with a
 // service-account JSON it exchanges for a bearer before the call, so the block
 // names service_account instead of the bearer default.
+//
+// gemini's and huggingface's image blocks name the shape the gateway cannot
+// speak: Gemini's image endpoint is its native `…/v1beta/models/{model}` surface
+// (credential in the `key` query, as its other kinds already declare) and
+// HuggingFace's router reads a `model_map` path and a task rather than an OpenAI
+// body. Naming the format is what makes `mediaFormatSupported` refuse them by
+// name instead of dialing an OpenAI payload at an API that would answer a
+// confusing 400.
 const APP_SERV_MEDIA_OVERRIDES = {
   vertex: {
     video: { auth_type: "service_account" },
+  },
+  gemini: {
+    image: { auth_type: "apikey", auth_header: "key", format: "gemini-image" },
+  },
+  huggingface: {
+    image: { format: "huggingface" },
   },
 };
 
@@ -390,6 +404,14 @@ const APP_SERV_MEDIA_OVERRIDES = {
 // when a block declares none (dataplane/media_credential.go), so the placement
 // is written into every video block here.
 const VIDEO_AUTH = { auth_type: "apikey", auth_header: "bearer" };
+
+// IMAGE_AUTH is the same rule for the image blocks the reference leaves
+// nameless: its image proxy builds `Authorization: Bearer <key>` for every
+// OpenAI-shaped provider (imageProviders/openai.js), and a block naming no
+// credential made app-serv send an unauthenticated generation request. Agnes is
+// the one block that already names it, which is why it was the only image
+// provider that could answer at all.
+const IMAGE_AUTH = { auth_type: "apikey", auth_header: "bearer" };
 
 // mapMedia collects the per-kind blocks into one keyed map: the reference's own
 // blocks first, then app-serv's extensions for the kinds it left empty.
@@ -411,6 +433,7 @@ function mapMedia(entry) {
     if (out[kind] !== undefined) out[kind] = { ...out[kind], ...fields };
   }
   if (isPlainObject(out.video)) out.video = { ...VIDEO_AUTH, ...out.video };
+  if (isPlainObject(out.image)) out.image = { ...IMAGE_AUTH, ...out.image };
   return Object.keys(out).length > 0 ? out : undefined;
 }
 

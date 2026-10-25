@@ -197,6 +197,8 @@ providers:
           X-Title: Endpoint Proxy
       image:
         base_url: https://openrouter.ai/api/v1/images/generations
+        auth_type: apikey
+        auth_header: bearer
         headers:
           HTTP-Referer: https://endpoint-proxy.local
           X-Title: Endpoint Proxy
@@ -669,6 +671,8 @@ providers:
         auth_header: bearer
       image:
         base_url: https://api.openai.com/v1/images/generations
+        auth_type: apikey
+        auth_header: bearer
       tts:
         base_url: https://api.openai.com/v1/audio/speech
         auth_type: apikey
@@ -1209,6 +1213,9 @@ providers:
         auth_header: key
       image:
         base_url: https://generativelanguage.googleapis.com/v1beta/models
+        auth_type: apikey
+        auth_header: key
+        format: gemini-image
       tts:
         base_url: https://generativelanguage.googleapis.com/v1beta/models
         auth_type: apikey
@@ -1469,6 +1476,9 @@ providers:
     media:
       image:
         base_url: https://router.huggingface.co
+        auth_type: apikey
+        auth_header: bearer
+        format: huggingface
         model_map:
           black-forest-labs/FLUX.1-schnell: fal-ai/fal-ai/flux/schnell
           black-forest-labs/FLUX.1-dev: fal-ai/fal-ai/flux/dev
@@ -1907,6 +1917,8 @@ providers:
     media:
       image:
         base_url: https://api.minimaxi.com/v1/images/generations
+        auth_type: apikey
+        auth_header: bearer
       tts:
         base_url: https://api.minimax.io/v1/t2a_v2
         auth_type: apikey
@@ -2958,6 +2970,8 @@ providers:
     media:
       image:
         base_url: https://api.x.ai/v1/images/generations
+        auth_type: apikey
+        auth_header: bearer
         body_fields:
           - model
           - prompt
@@ -3294,6 +3308,8 @@ providers:
         auth_header: bearer
       image:
         base_url: https://api.tokenrouter.com/v1/images/generations
+        auth_type: apikey
+        auth_header: bearer
       video:
         auth_type: apikey
         auth_header: bearer

@@ -406,6 +406,17 @@ Setiap park menyimpan asal-usulnya (`upstream_keys.reset_source` = `header`/`bod
 fungsinya satu: operator yang membuka kunci yang dipark bisa membedakan rest yang dijamin vendor dari rest yang
 ditebak gateway. Baris dari binary lama tetap terbaca karena keduanya nullable. Draft 052.
 
+Bidang media membaca stamp yang sama sejak 2026-10-25. `Perform` (`internal/service/media_perform.go`) tidak lagi
+memark dari `FailureClass(status)` saja, tetapi lewat `dataplane.ClassifyMediaRefusal` (`media_failure.go`) yang
+menanyakan refusal yang sama ke `provider.Classify` dengan status, header, dan body jawaban; `MediaResponse.Header`
+dibawa dari transport supaya `Retry-After` vendor sampai ke park, dan error yang dibaca klien dihasilkan
+`clientErrorFor` yang sama seperti bidang chat, jadi satu refusal tidak bisa punya dua pendapat tergantung rute mana
+yang memanggilnya. Dua signature Agnes di-seed karena keduanya terukur di akun asli: `agnes.model-quota` (403
+`insufficient_user_quota` → `BILLING_EXHAUSTED` dengan aksi `rotate`, karena kunci itu tetap sah untuk model $0) dan
+`agnes.video-queue-full` (503 `video_queue_full` → rate limit sementara dengan cooldown 15 detik, bukan ladder lima
+menit, karena yang penuh adalah antrean vendor). Efek samping yang disengaja: refusal 4xx berbentuk request di
+rute media kini dijawab `UPSTREAM_REJECTED` (400), bukan `UPSTREAM_ERROR` (502) seperti sebelumnya.
+
 ### 3.5a Provider tanpa kredensial (satu aturan, tiga pembaca)
 
 Provider yang menjawab tanpa kredensial (`no_auth` tingkat provider atau transport, atau

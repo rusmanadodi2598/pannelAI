@@ -2,8 +2,8 @@
 //
 // @file      internal/provider/failure_signature.go
 // @for       The signature registry: how one upstream refusal is recognised, which class it belongs to, and when the vendor says the key may serve again.
-// @uses      internal/domain, net/http, regexp, strings, sync.
-// @reason    A 429 is two different failures depending on the vendor: "under heavy load" lifts in minutes, "you've used this period's free allowance" does not lift until the date the same body prints. Only the connector layer knows which vendors say which, so the patterns live here and the core asks one question.
+// @uses      internal/domain, regexp, strings, sync.
+// @reason    A 429 is two different failures depending on the vendor: "under heavy load" lifts in minutes, "you've used this period's free allowance" does not lift until the date the same body prints. Only the connector layer knows which vendors say which, so the mechanism lives here and the vendor wordings it reads live in the table beside it (failure_signature_seed.go), and the core asks one question.
 // @author    Dodi Rusmana <rusmanadodi@kentangtech.com>
 // @layer     service
 // @stability stable
@@ -11,7 +11,6 @@
 package provider
 
 import (
-	"net/http"
 	"regexp"
 	"strings"
 	"sync"
@@ -74,78 +73,6 @@ func hostMatches(host, scope string) bool {
 	host = strings.ToLower(host)
 	scope = strings.ToLower(scope)
 	return host == scope || strings.HasSuffix(host, "."+scope)
-}
-
-// The seeded registry. Every entry here is a refusal measured in production:
-// a class guessed from the status alone is what parks a spent allowance for five
-// minutes and hands it back to the walk to be refused again.
-var seedSignatures = []Signature{
-	{
-		// TH Harbor's throttle. The same vendor's 429 is also its spent
-		// allowance, so the two are told apart by their wording and this one
-		// keeps the short ceiling, honouring the Retry-After it sends.
-		ID:        "tokenharbor.heavy-load",
-		Host:      "tokenharbor.ai",
-		Status:    http.StatusTooManyRequests,
-		Pattern:   regexp.MustCompile(`(?i)under heavy load|slowed down for a few minutes`),
-		Class:     domain.FailureRateLimitTemporary,
-		Retryable: RetryableAfter(true),
-	},
-	{
-		// TH Harbor's spent free allowance: the body names the reset and the key
-		// must not come back before it. Measured 2026-10-15 on four of six keys,
-		// each parked for the five-minute ceiling against a stated reset days
-		// away, re-burning a walk leg every cycle.
-		ID:      "tokenharbor.free-allowance",
-		Status:  http.StatusTooManyRequests,
-		Pattern: regexp.MustCompile(`(?i)used this period's free allowance`),
-		Class:   domain.FailureQuotaExhausted,
-		Reset: &ResetParser{
-			Pattern: regexp.MustCompile(`starts on (\d{1,2} \w{3} \d{4} at \d{1,2}:\d{2} UTC)`),
-			Layout:  "2 Jan 2006 at 15:04 MST",
-		},
-	},
-	{
-		// The envelope a Qoder refusal arrives in states a spent account in its
-		// own code; the connector has already read it, and the core has been
-		// dropping that flag. Recognising it here is what stops a spent Qoder
-		// account from being classified as a refused credential.
-		ID:    "qoder.envelope.quota",
-		Match: func(f Failure) bool { return f.Quota },
-		Class: domain.FailureQuotaExhausted,
-	},
-	{
-		// The queue also arrives as a bare HTTP 403 whose body names the code, and a
-		// 403 read as an auth failure parks a working credential for an hour. Scoped
-		// to that status rather than to a host: intl sits on qoder.sh and CN on
-		// qoder.com.cn, and a numeric code this specific travels with its status.
-		ID:        "qoder.queue",
-		Status:    http.StatusForbidden,
-		Pattern:   regexp.MustCompile(`"code"\s*:\s*"?10605`),
-		Class:     domain.FailureRateLimitTemporary,
-		Retryable: RetryableAfter(true),
-	},
-	{
-		// Google separates a momentary throttle from a spent allowance by the
-		// reason it names inside error.details, not by the status: both arrive as
-		// 429 or 403. Bare RESOURCE_EXHAUSTED is deliberately absent, since that is
-		// the wording of a full pool that frees within seconds and the status rule
-		// already parks it on the short ladder.
-		ID:        "google.quota-exhausted",
-		Host:      "googleapis.com",
-		Pattern:   regexp.MustCompile(`(?i)RATE_LIMIT_EXCEEDED|QUOTA_EXHAUSTED|Individual quota reached`),
-		Class:     domain.FailureQuotaExhausted,
-		Retryable: RetryableAfter(false),
-	},
-	{
-		// OpenCode's free tier answers this gateway rather than this credential:
-		// no key on the account can serve it and retrying only spends the walk.
-		ID:        "opencode.free-tier-gate",
-		Status:    http.StatusBadGateway,
-		Pattern:   regexp.MustCompile(`(?i)free tier can only be used from within`),
-		Class:     domain.FailureGateBlocked,
-		Retryable: RetryableAfter(false),
-	},
 }
 
 var (

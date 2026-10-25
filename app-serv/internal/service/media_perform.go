@@ -60,10 +60,21 @@ func (s *MediaCallService) Perform(ctx context.Context, call MediaCall, request 
 	failure := err
 	switch {
 	case err != nil:
-		call.recordFailure(ctx, s.router, "the media upstream could not be reached", domain.KeyFailureTarget)
+		call.recordFailure(ctx, s.router, "the media upstream could not be reached",
+			domain.KeyFailureTarget, domain.RestDirective{
+				Class:  domain.FailureTargetUnreachable,
+				Source: domain.ResetSourceDefault,
+			})
 	case answer.Status < 200 || answer.Status >= 300:
-		failure = dataplane.UpstreamRejected(answer.Status, upstreamMessageOf(answer.Body))
-		call.recordFailure(ctx, s.router, "the media upstream rejected the request", dataplane.FailureClass(answer.Status))
+		// The refusal is classified from the status, the vendor's headers, and its
+		// body together, the same way a chat refusal is: a queue that empties in
+		// seconds and an account with no credit are not the same event, and a
+		// 5xx-shaped outage is not what either of them should report.
+		message := upstreamMessageOf(answer.Body)
+		refusal := dataplane.ClassifyMediaRefusal(call.ProviderID, request.URL,
+			answer.Status, answer.Header, answer.Body, message)
+		failure = refusal.Err
+		call.recordFailure(ctx, s.router, message, refusal.Class, refusal.Rest)
 	default:
 		failure = s.served(ctx, call, read, &answer)
 	}
@@ -81,21 +92,18 @@ func (s *MediaCallService) Perform(ctx context.Context, call MediaCall, request 
 // recordFailure applies an upstream failure to the endpoint's circuit state,
 // unless the call is one whose outcome must not touch it (a poll).
 //
-// The client's error is the upstream failure, and a failed health write is
-// bookkeeping that retries on the next call rather than replacing this one:
-// reason for the discarded error, at each call site.
-//
-// No Retry-After hint reaches the park from here: MediaResponse carries a status and
-// a body and no headers, so a media 429 parks on the ladder rather than on the wait
-// the vendor named. Naming that here keeps the next reader from mistaking the zero
-// for an oversight.
-func (c MediaCall) recordFailure(ctx context.Context, router MediaRouter, reason string, class domain.KeyFailureClass) {
+// The rest directive is what the classification learned from the vendor: the wait
+// its Retry-After named, the reset its body stated, and the signature that
+// recognised the refusal. Media answers carry their headers to the classifier
+// now, so a throttle is parked for the wait the vendor named rather than for the
+// class's ladder alone.
+func (c MediaCall) recordFailure(ctx context.Context, router MediaRouter, reason string, class domain.KeyFailureClass, rest domain.RestDirective) {
 	if c.SkipHealth {
 		return
 	}
 	// reason: the upstream failure is the client's error; a failed health write
 	// retries on the next call rather than replacing this one.
-	_ = router.RecordFailure(ctx, c.Selection, reason, class, domain.RestDirective{})
+	_ = router.RecordFailure(ctx, c.Selection, reason, class, rest)
 }
 
 // served reads a 2xx answer and applies it to the endpoint's health. A reader
@@ -105,7 +113,8 @@ func (s *MediaCallService) served(ctx context.Context, call MediaCall, read medi
 	if read != nil {
 		body, err := read(answer.Status, answer.Body)
 		if err != nil {
-			call.recordFailure(ctx, s.router, "the media upstream rejected the request", domain.KeyFailureTarget)
+			call.recordFailure(ctx, s.router, "the media upstream rejected the request",
+				domain.KeyFailureTarget, domain.RestDirective{})
 			return err
 		}
 		answer.Body = body

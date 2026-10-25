@@ -49,6 +49,11 @@ type stubMediaRouter struct {
 	serviceAccount domain.ServiceAccountRef
 	successes      int
 	failures       []string
+	// classes and rests record what each failure told the health model, so a test
+	// can prove the classification reached the park rather than only the reason
+	// the panel shows.
+	classes []domain.KeyFailureClass
+	rests   []domain.RestDirective
 	// pinned records the endpoint ids a poll asked for, so a test can prove the
 	// account was pinned rather than selected.
 	pinned []string
@@ -101,8 +106,10 @@ func (r *stubMediaRouter) RecordSuccess(context.Context, dataplane.Selection) er
 	return nil
 }
 
-func (r *stubMediaRouter) RecordFailure(_ context.Context, _ dataplane.Selection, reason string, _ domain.KeyFailureClass, _ domain.RestDirective) error {
+func (r *stubMediaRouter) RecordFailure(_ context.Context, _ dataplane.Selection, reason string, class domain.KeyFailureClass, rest domain.RestDirective) error {
 	r.failures = append(r.failures, reason)
+	r.classes = append(r.classes, class)
+	r.rests = append(r.rests, rest)
 	return nil
 }
 
