@@ -489,7 +489,13 @@ Sembilan rute data plane media (`/audio/speech`, `/audio/transcriptions`, `/audi
   dialect sendiri (`media_image_plan.go`): `agnes` mengeja ulang ukuran jadi tier + ratio dan memindahkan
   `response_format` ke flag `return_base64`, `higgsfield` memakai builder create yang sama dengan video dan
   `jobAnswer` sehingga route image menunggu asset-nya (`awaitImageJob`, di-batasi `timeout_ms` blok, poll
-  internal memakai `caller.Do` langsung supaya satu request klien tetap satu baris usage). Kredensial
+  internal memakai `caller.Do` langsung supaya satu request klien tetap satu baris usage). `higgsfield` juga mengeja bentuk kanonik ke `aspect_ratio` milik vendor (`resolution` tidak pernah dikarang:
+  katalog menulis tier yang sama sebagai `2K` di satu model dan `2k` di model lain, jadi yang mengirimnya adalah
+  klien lewat `body_fields`), dan membatalkan gambar yang tidak lagi ditunggu lewat `/requests/<id>/cancel`
+  (best-effort di context yang di-detach, karena job yang ditinggal tetap selesai dan tetap menagih).
+  Jawaban STT punya bentuk kanonik sendiri lewat `?canonical=true`: reader per-format dilewati supaya bahasa,
+  durasi, dan kata berwaktu tidak dibuang sebelum sampai ke pemanggil.
+  Kredensial
   provider terakhir ditulis dengan skema `Key`, yang dideklarasikan lewat `auth_prefix` blok media, bukan
   sebagai kasus per-provider di Go.
   `vertex` memakai kredensial `service_account`: `mintCredential` (seam `bindCredential`) menukar JSON SA

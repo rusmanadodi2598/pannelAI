@@ -50,7 +50,7 @@ func (s *MediaCallService) Transcribe(ctx context.Context, form schema.Transcrip
 	if err != nil {
 		return dataplane.MediaResponse{}, call, err
 	}
-	answer, err := s.Perform(ctx, call, request, keyID, transcriptionReader(call.Media))
+	answer, err := s.Perform(ctx, call, request, keyID, transcriptionReader(call.Media, form.Canonical))
 	return answer, call, err
 }
 

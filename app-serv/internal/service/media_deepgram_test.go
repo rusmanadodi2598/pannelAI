@@ -124,12 +124,13 @@ func TestTranscriptionContentTypeUsesSafeAudioValues(t *testing.T) {
 // nothing because the upstream answer already carries the OpenAI shape.
 func TestTranscriptionReader(t *testing.T) {
 	cases := []struct {
-		name    string
-		format  string
-		body    []byte
-		want    string
-		wantErr bool
-		wantNil bool
+		name      string
+		format    string
+		body      []byte
+		canonical bool
+		want      string
+		wantErr   bool
+		wantNil   bool
 	}{
 		{
 			name: "nested transcript", format: "deepgram",
@@ -146,10 +147,17 @@ func TestTranscriptionReader(t *testing.T) {
 		{
 			name: "other format reads nothing", format: "openai", wantNil: true,
 		},
+		{
+			// The canonical ask needs the whole answer, and this reader is the
+			// part that would throw the timings and language away.
+			name: "a canonical ask keeps the answer unread", format: "deepgram",
+			body:      []byte(`{"results":{"channels":[{"alternatives":[{"transcript":"hello"}]}]}}`),
+			canonical: true, wantNil: true,
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			read := transcriptionReader(registryMedia(tc.format))
+			read := transcriptionReader(registryMedia(tc.format), tc.canonical)
 			if tc.wantNil {
 				if read != nil {
 					t.Fatal("transcriptionReader() = a reader, want none for a format that needs no reading")

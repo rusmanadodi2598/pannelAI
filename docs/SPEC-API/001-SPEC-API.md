@@ -660,6 +660,10 @@ from the reference README is preserved in adapter docs); no silent cloud fallbac
 ⇒ `VALIDATION_ERROR`.
 
 `POST /audio/transcriptions` keeps the OpenAI-compatible multipart passthrough for OpenAI-shaped providers.
+A caller that wants one shape from every provider asks with `?canonical=true`: the route then leaves the
+provider's answer whole, because the readers that reduce it to `{text}` drop exactly the members the canonical
+shape reports, and answers `{text, language?, duration?, segments?[], provider, model}`. A member the provider
+does not report stays absent rather than being invented from what the audio's length might have been.
 The first provider-specific adapter is Deepgram STT: the gateway sends the uploaded audio bytes with a
 sanitized audio MIME type, `model`, `smart_format=true`, `punctuate=true`, and either `language` or
 `detect_language=true`, authenticates as `Authorization: Token`, and normalizes
@@ -1852,9 +1856,8 @@ not name. §7.10 also gains `POST /media/estimates`: the caller's own payload is
 unit}`, a provider without a quote route is refused `PROVIDER_NOT_ROUTABLE`, and the call writes usage but no
 endpoint health. `POST /media/uploads` follows: a base64 file is exchanged for the provider's presigned slot
 and written with the vendor's own headers, and the write is bounded to the block's host, its subdomains, or
-`upload_hosts`, because the slot address comes from an upstream body. The SSRF rule now names that surface. The STT route keeps forwarding its answer verbatim: that behavior is the contract for
-`response_format` passthrough, and a second answer shape on the same route would split the standard rather than
-unify it._
+`upload_hosts`, because the slot address comes from an upstream body. The SSRF rule now names that surface. At this pass the STT route still forwarded its answer verbatim, the shape
+the `response_format` contract describes; the canonical ask that pass left out is the entry below._
 
 _Changelog 2026-10-25 (Higgsfield image shape): the second image dialect now speaks the vendor's shape names
 instead of forwarding the contract's. A `ratio`, or a pixel `size` read for its nearest named shape, becomes
@@ -1862,3 +1865,11 @@ instead of forwarding the contract's. A `ratio`, or a pixel `size` read for its 
 `2K` on a model and `2k` on another and the entry carries no per-model parameter list, so a caller that wants one
 sends it and `body_fields` forwards it. Without this, a canonical drawing request reached Higgsfield carrying
 members it reads under other names, and came back in the vendor's default shape._
+
+_Changelog 2026-10-25 (canonical transcription answer): §7.10's STT route answers one shape when asked. The default
+stays the provider's own body, because `response_format: text` and `verbose_json` are that contract's own words, and
+`?canonical=true` selects `{text, language?, duration?, segments?[], provider, model}` instead. Reading it means
+skipping the per-format readers on the way back, since the members the canonical answer reports (a detected language,
+the audio length, word timings) live in exactly the parts of a Deepgram or Gemini answer that reducing it to `{text}`
+throws away. A provider that reports nothing leaves the member absent: silence transcribes to an empty `text`, not to
+an invented duration._

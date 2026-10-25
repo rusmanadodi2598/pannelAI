@@ -126,7 +126,14 @@ func transcriptionRequest(form schema.TranscriptionForm, call MediaCall) (datapl
 // transcriptionReader reports how a provider's transcription answer is read into
 // the OpenAI shape: Deepgram nests its transcript, Gemini spreads it over parts,
 // the rest answer it already.
-func transcriptionReader(media registry.MediaConfig) mediaAnswerReader {
+// transcriptionReader answers what the route hands back. A canonical ask keeps
+// the upstream body whole: the per-format readers here reduce an answer to its
+// text, and the members the canonical shape reports (a language, an audio length,
+// word timings) live in the parts that reduction drops.
+func transcriptionReader(media registry.MediaConfig, canonical bool) mediaAnswerReader {
+	if canonical {
+		return nil
+	}
 	switch mediaFormat(media) {
 	case "deepgram":
 		return func(_ int, body []byte) ([]byte, error) { return deepgramTranscriptionAnswer(body) }

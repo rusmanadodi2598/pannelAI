@@ -71,7 +71,8 @@ func (h *MediaHandler) Speech(w http.ResponseWriter, r *http.Request) {
 // Transcribe serves POST /api/v1/audio/transcriptions. The upstream's own answer
 // is forwarded: the reference's OpenAI-compatible path returns it verbatim, and
 // re-encoding a transcription would drop the fields a caller asked for with
-// `response_format`.
+// `response_format`. A caller that wants one shape from every provider instead
+// asks with `?canonical=true`, and reads the answer §7.10 normalizes.
 func (h *MediaHandler) Transcribe(w http.ResponseWriter, r *http.Request) {
 	// Authentication comes before the upload is parsed: a 25 MB multipart body
 	// must not be read, or spilled to disk, for a caller without a key.
@@ -91,10 +92,22 @@ func (h *MediaHandler) Transcribe(w http.ResponseWriter, r *http.Request) {
 		writeDataPlaneError(w, err)
 		return
 	}
+	form.Canonical = transcriptionCanonical(r)
 
-	answer, _, err := h.media.Transcribe(r.Context(), form, nil, keyID)
+	answer, call, err := h.media.Transcribe(r.Context(), form, nil, keyID)
 	if err != nil {
 		writeDataPlaneError(w, err)
+		return
+	}
+	if form.Canonical {
+		quoted, err := schema.CanonicalTranscription(call.Media.Format, answer.Body)
+		if err != nil {
+			writeDataPlaneError(w, err)
+			return
+		}
+		quoted.Provider = call.ProviderID
+		quoted.Model = call.UpstreamModel
+		schema.WriteJSON(w, answer.Status, quoted)
 		return
 	}
 	if schema.TranscriptionJSON(answer.Body) {
@@ -102,6 +115,14 @@ func (h *MediaHandler) Transcribe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeDataPlaneRaw(w, answer.Status, "text/plain; charset=utf-8", answer.Body)
+}
+
+// transcriptionCanonical reads the route's `canonical` ask. The default stays the
+// provider's own answer, because a caller that asked for `response_format: text`
+// is reading the body as text, and a caller that asked for `verbose_json` wants
+// the fields that format names.
+func transcriptionCanonical(r *http.Request) bool {
+	return strings.EqualFold(strings.TrimSpace(r.URL.Query().Get("canonical")), "true")
 }
 
 // Voices serves GET /api/v1/audio/voices. The provider is required: the catalog

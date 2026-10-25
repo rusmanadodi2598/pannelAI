@@ -37,6 +37,10 @@ type TranscriptionForm struct {
 	Filename       string
 	ContentType    string
 	File           []byte
+	// Canonical is the route's `?canonical=true` ask: the caller wants the one
+	// answer shape rather than the provider's own, which means the upstream body
+	// reaches the handler unread by any format's reader.
+	Canonical bool
 }
 
 // ReadTranscriptionForm parses the multipart upload, bounding both the request

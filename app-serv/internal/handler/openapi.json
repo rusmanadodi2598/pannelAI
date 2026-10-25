@@ -1528,6 +1528,51 @@
         ],
         "additionalProperties": false
       },
+      "TranscriptionAnswer": {
+        "type": "object",
+        "description": "The one answer shape POST /api/v1/audio/transcriptions returns when the caller asks for it with the `canonical` query set to true. A member a provider does not report is absent rather than guessed, so a client never reads an invented language, length, or timing.",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "language": {
+            "type": "string"
+          },
+          "duration": {
+            "type": "number"
+          },
+          "segments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TranscriptionSegment"
+            }
+          },
+          "provider": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ]
+      },
+      "TranscriptionSegment": {
+        "type": "object",
+        "description": "One timed piece of a transcript, in seconds from the start of the audio.",
+        "properties": {
+          "start": {
+            "type": "number"
+          },
+          "end": {
+            "type": "number"
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      },
       "ImageRequest": {
         "type": "object",
         "description": "The canonical image request. The members below mean the same thing whichever provider answers; a provider's own knob (Agnes's `return_base64`, Higgsfield's `aspect_ratio`) reaches that provider only when its registry block names it in `body_fields`, and an unnamed member is dropped rather than sent to an API that would read it as a wrong request.",
@@ -11947,6 +11992,7 @@
           }
         ],
         "operationId": "postApiV1AudioTranscriptions",
+        "description": "The provider's own answer by default, and the normalized TranscriptionAnswer when the caller sends the `canonical` query as true.",
         "requestBody": {
           "required": true,
           "content": {
@@ -11963,7 +12009,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/JsonObject"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/TranscriptionAnswer"
+                    },
+                    {
+                      "$ref": "#/components/schemas/JsonObject"
+                    }
+                  ]
                 }
               },
               "text/plain": {

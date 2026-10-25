@@ -107,6 +107,35 @@ func TestMediaHandler_Transcribe(t *testing.T) {
 	}
 }
 
+// TestMediaHandler_TranscribeAnswersCanonical pins the one shape a client asks
+// for with `?canonical=true`: the provider's own fields normalized, with the
+// answering provider and model stamped so a caller can log what served without
+// reading the gateway's records.
+func TestMediaHandler_TranscribeAnswersCanonical(t *testing.T) {
+	f, caller := newMediaHandlerFixture(t)
+	caller.answer = dataplane.MediaResponse{Status: 200, Body: []byte(
+		`{"text":"halo dunia","language":"id","duration":2.5,"segments":[{"start":0,"end":1.2,"text":"halo"}]}`)}
+
+	request := transcriptionRequest(t, "/api/v1/audio/transcriptions?canonical=true",
+		"openai/whisper-1", "clip.mp3", []byte("audio-bytes"))
+	rr := httptest.NewRecorder()
+	f.Transcribe(rr, request)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200 (body: %s)", rr.Code, rr.Body.String())
+	}
+	body := decodeBody(t, rr)
+	if body["text"] != "halo dunia" || body["language"] != "id" || body["duration"] != 2.5 {
+		t.Fatalf("body = %v, want the transcript, its language, and its length", body)
+	}
+	if body["provider"] != "openai" || body["model"] != "whisper-1" {
+		t.Fatalf("body = %v, want the answering provider and model stamped", body)
+	}
+	segments, ok := body["segments"].([]any)
+	if !ok || len(segments) != 1 {
+		t.Fatalf("body segments = %v, want the one timed piece the answer carried", body["segments"])
+	}
+}
+
 // TestMediaHandler_TranscribeRequiresAFile pins the multipart validation: a
 // body without a file is the caller's mistake and is reported as one.
 func TestMediaHandler_TranscribeRequiresAFile(t *testing.T) {
