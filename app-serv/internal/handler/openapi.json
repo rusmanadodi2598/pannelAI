@@ -1581,6 +1581,52 @@
         ],
         "additionalProperties": true
       },
+      "EstimateRequest": {
+        "type": "object",
+        "description": "The body of POST /api/v1/media/estimates. `kind` names which of the provider's media blocks answers, because one provider draws and animates through different routes and neither can be inferred from a model path. Every other member is the payload being priced and travels to the provider as written, with only the model rewritten, because a price depends on the duration or resolution the caller intends to send.",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "image",
+              "video"
+            ]
+          },
+          "model": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "model"
+        ],
+        "additionalProperties": true
+      },
+      "MediaEstimate": {
+        "type": "object",
+        "description": "The price one generation carries. Credits and usd are absent when the provider quoted neither, which is a different answer from a zero, because a client choosing a model has to tell \"free\" from \"unknown\".",
+        "properties": {
+          "provider": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "credits": {
+            "type": "number",
+            "format": "double"
+          },
+          "usd": {
+            "type": "number",
+            "format": "double"
+          },
+          "unit": {
+            "type": "string",
+            "description": "What the price buys, e.g. `image` or `video`."
+          }
+        },
+        "additionalProperties": false
+      },
       "VideoRequest": {
         "type": "object",
         "properties": {
@@ -11971,6 +12017,66 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/MediaGenerationResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/DataPlaneBadRequestError"
+          },
+          "404": {
+            "$ref": "#/components/responses/DataPlaneNotFoundError"
+          },
+          "401": {
+            "$ref": "#/components/responses/DataPlaneUnauthorizedError"
+          },
+          "429": {
+            "$ref": "#/components/responses/DataPlaneRateLimitedError"
+          },
+          "500": {
+            "$ref": "#/components/responses/DataPlaneInternalError"
+          },
+          "502": {
+            "$ref": "#/components/responses/DataPlaneUpstreamError"
+          },
+          "503": {
+            "$ref": "#/components/responses/DataPlaneUnavailableError"
+          },
+          "504": {
+            "$ref": "#/components/responses/DataPlaneTimeoutError"
+          }
+        }
+      }
+    },
+    "/api/v1/media/estimates": {
+      "post": {
+        "summary": "Quote one generation through the provider's own estimate route",
+        "tags": [
+          "Media"
+        ],
+        "security": [
+          {
+            "gatewayKey": []
+          }
+        ],
+        "operationId": "postApiV1MediaEstimates",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EstimateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaEstimate"
                 }
               }
             }

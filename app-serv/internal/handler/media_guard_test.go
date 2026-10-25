@@ -3,7 +3,7 @@
 // @file      internal/handler/media_guard_test.go
 // @for       The §4 key check and §4 validation envelope every §7.10 data-plane media route applies.
 // @uses      net/http, net/http/httptest, strings, testing.
-// @reason    AGENTS.md §2.1 requires an auth-failure and a validation-failure test per route, and both are cross-cutting here: the same envelope and the same key rule apply to all six, so one parameterized table per rule proves each route instead of six near-identical tests.
+// @reason    AGENTS.md §2.1 requires an auth-failure and a validation-failure test per route, and both are cross-cutting here: the same envelope and the same key rule apply to every media route, so one parameterized table per rule proves each route instead of a near-identical test per route.
 // @author    Dodi Rusmana <rusmanadodi@kentangtech.com>
 // @layer     handler
 // @stability stable
@@ -49,6 +49,16 @@ func TestMediaHandler_ValidationFailure(t *testing.T) {
 			body: `{"model":"xai/grok-imagine-video"}`, fn: func(h *MediaHandler) http.HandlerFunc { return h.Videos },
 		},
 		{
+			name: "estimate without a kind", path: "/api/v1/media/estimates",
+			body: `{"model":"higgsfield/marketing-studio/image"}`,
+			fn:   func(h *MediaHandler) http.HandlerFunc { return h.Estimates },
+		},
+		{
+			name: "estimate with an unknown kind", path: "/api/v1/media/estimates",
+			body: `{"kind":"audio","model":"higgsfield/marketing-studio/image"}`,
+			fn:   func(h *MediaHandler) http.HandlerFunc { return h.Estimates },
+		},
+		{
 			name: "search without a query", path: "/api/v1/search",
 			body: `{"provider":"brave-search"}`, fn: func(h *MediaHandler) http.HandlerFunc { return h.Search },
 		},
@@ -89,6 +99,8 @@ func TestMediaHandler_RequiresAKey(t *testing.T) {
 		{name: "videos", method: http.MethodPost, path: "/api/v1/videos/generations",
 			body: `{"model":"xai/grok-imagine-video","prompt":"a cat"}`},
 		{name: "videojob", method: http.MethodGet, path: "/api/v1/videos/req-1?provider=xai"},
+		{name: "estimate", method: http.MethodPost, path: "/api/v1/media/estimates",
+			body: `{"kind":"image","model":"higgsfield/marketing-studio/image"}`},
 		{name: "search", method: http.MethodPost, path: "/api/v1/search",
 			body: `{"provider":"brave-search","query":"golang"}`},
 	}
@@ -129,6 +141,8 @@ func mediaRoute(t *testing.T, f *MediaHandler, name string) http.HandlerFunc {
 		return f.Videos
 	case "videojob":
 		return f.VideoJob
+	case "estimate":
+		return f.Estimates
 	case "search":
 		return f.Search
 	default:

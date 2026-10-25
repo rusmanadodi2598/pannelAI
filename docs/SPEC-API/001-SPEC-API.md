@@ -649,6 +649,7 @@ Data-plane media endpoints (OpenAI-compatible shapes, gateway-key auth, format p
 | GET    | `/api/v1/audio/voices`         | P2    |
 | POST   | `/api/v1/embeddings`           | P1    |
 | POST   | `/api/v1/images/generations`   | P2    |
+| POST   | `/api/v1/media/estimates`      | P2    |
 | POST   | `/api/v1/videos/generations`   | P2    |
 | GET    | `/api/v1/videos/{task_id}`     | P2    |
 | POST   | `/api/v1/search`               | P2    |
@@ -746,6 +747,15 @@ cataloguing them, and its transport format is `higgsfield`, which the chat plane
 a chat request naming this provider is refused by name rather than dialed at an API that serves no chat. Its
 presigned upload route is not exposed yet, because the destination it PUTs to comes from an upstream response
 body rather than the registry, which the egress policy (`docs/RULLES/SSRF.md`) does not cover.
+
+`POST /media/estimates` prices one generation through the provider's own quote route (`estimate_prefix` on the
+kind's block, e.g. Higgsfield's `/estimate/<model path>`). The body names the `kind` being priced and carries the
+payload that would be sent, because a price depends on those parameters; the gateway rewrites only the model and
+returns `{provider, model, credits?, usd?, unit}`. A provider that declares no quote route is refused
+`PROVIDER_NOT_ROUTABLE` rather than answered with a price nobody quoted, and a provider that quotes nothing answers
+with both numbers absent, which is a different fact from a zero. An estimate writes usage but no endpoint health: a
+vendor refusing this model or these parameters says nothing about the credential, the same rule the video poll
+follows.
 
 A provider format without an adapter remains an explicit `PROVIDER_NOT_ROUTABLE` refusal naming the
 format; this is the incremental G5 boundary, not a claim that all reference adapters are present. Five
@@ -1817,6 +1827,9 @@ _Changelog 2026-10-25 (speech dialects): §7.10's speech route answers its three
 table (`media_audio_plan.go`) instead of three parallel switches, the way the image and video routes already do.
 No adapter's payload, reader, or output label changed; the table is the same rule with one place to add a
 format, and `TestAudioPlans_CoverEveryAcceptedSpeechFormat` fails when the gate accepts a format the table does
-not name. The STT route keeps forwarding its answer verbatim: that behavior is the contract for
+not name. §7.10 also gains `POST /media/estimates`: the caller's own payload is priced at the provider's
+`estimate_prefix` (Higgsfield's `/estimate/<model path>`), the answer is `{provider, model, credits?, usd?,
+unit}`, a provider without a quote route is refused `PROVIDER_NOT_ROUTABLE`, and the call writes usage but no
+endpoint health. The STT route keeps forwarding its answer verbatim: that behavior is the contract for
 `response_format` passthrough, and a second answer shape on the same route would split the standard rather than
 unify it._

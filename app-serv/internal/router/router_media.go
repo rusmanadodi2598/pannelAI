@@ -32,5 +32,6 @@ func registerMediaRoutes(mux *routeRecorder, deps Deps, gateway func(http.Handle
 	mux.HandleFunc("POST "+APIVersion+"/images/generations", deps.Media.Images)
 	mux.HandleFunc("POST "+APIVersion+"/videos/generations", deps.Media.Videos)
 	mux.HandleFunc("GET "+APIVersion+"/videos/{task_id}", deps.Media.VideoJob)
+	mux.HandleFunc("POST "+APIVersion+"/media/estimates", deps.Media.Estimates)
 	mux.HandleFunc("POST "+APIVersion+"/search", deps.Media.Search)
 }

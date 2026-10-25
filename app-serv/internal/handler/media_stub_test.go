@@ -139,6 +139,19 @@ func handlerMediaEntries() []registry.Provider {
 				},
 			},
 		},
+		{
+			// The estimate route's provider: it declares the vendor's own quote
+			// path, so the route can price a generation.
+			ID: "higgsfield", Display: registry.Display{Name: "Higgsfield"}, Priority: 4, Category: "apikey",
+			Media: registry.MediaConfigs{
+				registry.MediaImage: {
+					BaseURL:  "https://api.higgsfield.ai",
+					AuthType: registry.AuthAPIKey, AuthHeader: "bearer", AuthPrefix: "Key",
+					Format: "higgsfield", EstimatePrefix: "/estimate",
+					BodyFields: []string{"aspect_ratio", "resolution"},
+				},
+			},
+		},
 	}
 }
 
