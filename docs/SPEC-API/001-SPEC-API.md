@@ -1837,7 +1837,8 @@ _Changelog 2026-10-25: §7.10's image route now builds the upstream payload from
 of re-encoding `ImageBody`, which silently dropped every member the typed struct did not name. The contract
 gains `ratio`, `seed`, and `reference_images` as canonical members and `additionalProperties: true`, and the
 registry's `body_fields` (declared since the media plane landed, read by nothing until now) becomes the
-allowlist that decides whether an undeclared member travels. `MediaGenerationResponse` gained `provider` and
+image route's allowlist that decides whether an undeclared member travels; the video creation still forwards the
+caller's body as written, so its blocks declare the field for documentation rather than filtering. `MediaGenerationResponse` gained `provider` and
 `model`, and `MediaGenerationObject` gained `width`, `height`, and `mime_type`, all optional, so the change is
 additive for every existing caller. `schema.ImageBody` is gone: the canonical request struct is the payload's
 shape, and the DTO parity test now maps `ImageRequest` to `schema.ImageRequest`._
