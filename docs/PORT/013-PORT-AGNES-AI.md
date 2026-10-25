@@ -119,3 +119,11 @@ pernah sampai ke upstream.
   yang sudah ada, bukan bug baru, tetapi membuat pesan vendor hilang di separuh percobaan. Signature
   `agnes.video-queue-full` membacanya sebagai throttle dengan cooldown 15 detik, dan klien menerima
   `RATE_LIMITED` (429) dengan pesan vendor utuh, jadi satu kondisi tidak lagi punya dua bentuk jawaban.
+- **R8 (LOW, disengaja).** Rencana Phase 0 menyebut tiga nama yang tidak lahir apa adanya. `ImageOverrides(raw)`
+  dan `RewriteImageModel` menyatu jadi satu fungsi, `schema.ImageRequestBody(raw, model, bodyFields)`, karena
+  menyaring anggota asing dan menulis ulang `model` terjadi pada map yang sama: dua fungsi berarti unmarshal lalu
+  marshal dua kali demi hasil yang identik. `internal/service/media_plan_shared.go` juga tidak ada, sebab builder
+  netral yang dimaksud sudah ada sebagai `canonicalImageRequest` dan `canonicalVideoRequest` (fallback plan ketika
+  provider tidak punya dialek) plus `dataplane.MediaPath` untuk menggabungkan URL, jadi file ketiga hanya
+  memindahkan beberapa baris tanpa menghapus duplikasi. Dicatat di sini supaya yang mencari file itu tidak menyangka
+  bagiannya terlewat.
