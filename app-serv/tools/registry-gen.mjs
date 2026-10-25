@@ -802,9 +802,13 @@ const APP_SERV_PROVIDER_ENTRIES = {
         api_key_url: "https://higgsfield.ai/activate/console",
       },
     },
+    // baseUrl, not base_url: transport is the one block mapTransport filters
+    // through an allowlist, so a snake-cased spelling here is dropped and only
+    // reported at the end of the run. The media blocks below are renamed rather
+    // than allowlisted, which is why they take the YAML spelling directly.
     transport: {
       format: "higgsfield",
-      base_url: "https://api.higgsfield.ai",
+      baseUrl: "https://api.higgsfield.ai",
     },
     imageConfig: {
       base_url: "https://api.higgsfield.ai",

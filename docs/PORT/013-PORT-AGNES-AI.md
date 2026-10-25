@@ -90,7 +90,12 @@ pernah sampai ke upstream.
   terlihat. Yang harus dikonfirmasi saat antrean terbuka: jawaban itu menggemakan `model`, karena task id
   keyframe/reference bergantung padanya; tanpa echo itu poll jatuh ke mode `text`.
 - **R2 (MEDIUM, pass terpisah).** Dokumen registry yang di-commit menyimpang dari generasi penuh di provider
-  lain. Selama drift itu ada, regenerasi utuh bukan operasi yang aman.
+  lain. Selama drift itu ada, regenerasi utuh bukan operasi yang aman. Ukurannya sudah diikat (2026-10-25,
+  generator dibandingkan terhadap referensi yang di-pin `9router@39e36d3d`): 38 provider di kedua sisi, dan
+  setiap blok `media` identik secara isi, jadi pass image/video/Higgsfield di atas tidak menambah drift. Sisa
+  penyimpangan ada empat, semuanya transport chat: `opencode` (`x-opencode-client`), `opencode-zen`
+  (`inference/v1`), serta `qoder` dan `qoder-cn` (tangga `retry` free-pool). Pass R2 tinggal memindahkan
+  empat aturan itu ke generator, dan tidak menyentuh media.
 - **R3 (closed 2026-10-25).** Blok image provider lain (`openai`, `xai`, `openrouter`, dan seterusnya) tidak
   menamai kredensial, sehingga media plane mengirim request tanpa bearer. Generator sekarang menulis
   `IMAGE_AUTH` ke setiap blok image (`tools/registry-gen.mjs`), dan `internal/registry/registry.yaml` sudah
