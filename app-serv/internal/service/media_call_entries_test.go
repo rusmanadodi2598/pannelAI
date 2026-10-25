@@ -29,6 +29,9 @@ func mediaCallEntries() []registry.Provider {
 				registry.MediaImage: {
 					BaseURL: "https://api.openai.com/v1/images/generations", Format: "openai",
 					DefaultModel: "gpt-image-1",
+					// `background` is gpt-image-1's own knob: outside the contract,
+					// reachable because this block names it.
+					BodyFields: []string{"background"},
 				},
 			},
 		},
@@ -206,6 +209,13 @@ func mediaCallEntries() []registry.Provider {
 			// (media_video_agnes.go).
 			ID: "agnes", Display: registry.Display{Name: "Agnes AI"}, Priority: 17, Category: "apikey",
 			Media: registry.MediaConfigs{
+				registry.MediaImage: {
+					BaseURL:  "https://apihub.agnes-ai.com/v1/images/generations",
+					AuthType: registry.AuthAPIKey, AuthHeader: "bearer", Format: "openai",
+					// The knobs Agnes names for itself, which the canonical
+					// contract does not: the allowlist lets them through.
+					BodyFields: []string{"image", "return_base64", "extra_body"},
+				},
 				registry.MediaVideo: {
 					BaseURL:  "https://apihub.agnes-ai.com/v1/videos",
 					AuthType: registry.AuthAPIKey, AuthHeader: "bearer", Format: "openai",

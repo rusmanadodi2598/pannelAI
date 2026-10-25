@@ -1069,6 +1069,10 @@ components:
       additionalProperties: false
     ImageRequest:
       type: object
+      description: The canonical image request. The members below mean the same thing whichever
+        provider answers; a provider's own knob (Agnes's `return_base64`, Higgsfield's `aspect_ratio`)
+        reaches that provider only when its registry block names it in `body_fields`, and an unnamed
+        member is dropped rather than sent to an API that would read it as a wrong request.
       properties:
         prompt:
           type: string
@@ -1079,6 +1083,10 @@ components:
           minimum: 1
         size:
           type: string
+        ratio:
+          type: string
+          description: Frame shape the provider is asked for, e.g. `16:9`. Takes precedence over the
+            ratio derived from `size`.
         response_format:
           type: string
           enum:
@@ -1088,9 +1096,20 @@ components:
           type: string
         style:
           type: string
+        seed:
+          type: integer
+          minimum: 0
+          description: Reproducibility handle, for a provider that accepts one.
+        reference_images:
+          type: array
+          description: Existing images the generation is built from (an edit, or a character kept
+            consistent across shots).
+          items:
+            type: string
+          maxItems: 10
       required:
       - prompt
-      additionalProperties: false
+      additionalProperties: true
     VideoRequest:
       type: object
       properties:
@@ -2526,6 +2545,13 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/MediaGenerationObject'
+        provider:
+          type: string
+          description: The registry entry that answered, so a client can report a result without
+            guessing which provider the gateway walked to.
+        model:
+          type: string
+          description: The model id the upstream was called with.
       required:
       - created
       - data
@@ -4402,6 +4428,17 @@ components:
           type: string
         revised_prompt:
           type: string
+        width:
+          type: integer
+          format: int64
+          description: Pixel width, present when the provider reports the asset's dimensions.
+        height:
+          type: integer
+          format: int64
+          description: Pixel height, present when the provider reports the asset's dimensions.
+        mime_type:
+          type: string
+          description: The asset's media type, present when the provider names it.
       additionalProperties: false
     SearchResult:
       type: object

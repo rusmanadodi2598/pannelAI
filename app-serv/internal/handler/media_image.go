@@ -36,7 +36,7 @@ func (h *MediaHandler) Images(w http.ResponseWriter, r *http.Request) {
 		writeDataPlaneError(w, err)
 		return
 	}
-	response, _, err := h.media.GenerateImage(r.Context(), req, keyID)
+	response, _, err := h.media.GenerateImage(r.Context(), req, raw, keyID)
 	if err != nil {
 		writeDataPlaneError(w, err)
 		return

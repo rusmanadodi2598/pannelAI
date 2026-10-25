@@ -716,6 +716,17 @@ own video id is accepted and the model parameter is omitted, which the provider 
 `completed` and `failed` map onto the envelope's terminal states, the asset arrives in `url`, and progress
 is read when the answer carries it.
 
+`POST /images/generations` follows the rule the video route already follows: the caller's own body is the
+payload. The `model` is rewritten to the upstream id, the canonical members (`prompt`, `n`, `size`, `ratio`,
+`quality`, `style`, `response_format`, `seed`, `reference_images`) always travel, and a member the contract
+does not name reaches the provider only when that kind's block lists it in `body_fields`. An undeclared
+member is dropped rather than forwarded, because an image API reading a knob it does not define answers a
+refusal the caller would read as an outage. Re-encoding a typed body instead is what dropped the members the
+providers disagree on (`ratio` at Agnes, `aspect_ratio` at Higgsfield, an `image` array for an edit), which
+left a client no choice but to know each provider's spelling. The answer normalizes to
+`{created, data:[{url|b64_json|revised_prompt|width|height|mime_type}], provider, model}`; the last two name
+who answered, so a client can report a result without reading the gateway's logs.
+
 A provider format without an adapter remains an explicit `PROVIDER_NOT_ROUTABLE` refusal naming the
 format; this is the incremental G5 boundary, not a claim that all reference adapters are present. Five
 formats stay on that boundary, registered as G21 in the P2 gap register: AssemblyAI STT (upload →
@@ -1758,3 +1769,12 @@ declare their 512K context and 65,536-token output ceilings; no token price is d
 reference's pricing tables do not know the provider, so usage records zero for these pairs rather than a
 guessed rate (the vendor's own page lists all six at $0 under a current promotion), and the regenerated
 pricing corpus pins that answer as unpriced._
+
+_Changelog 2026-10-25: §7.10's image route now builds the upstream payload from the caller's own body instead
+of re-encoding `ImageBody`, which silently dropped every member the typed struct did not name. The contract
+gains `ratio`, `seed`, and `reference_images` as canonical members and `additionalProperties: true`, and the
+registry's `body_fields` (declared since the media plane landed, read by nothing until now) becomes the
+allowlist that decides whether an undeclared member travels. `MediaGenerationResponse` gained `provider` and
+`model`, and `MediaGenerationObject` gained `width`, `height`, and `mime_type`, all optional, so the change is
+additive for every existing caller. `schema.ImageBody` is gone: the canonical request struct is the payload's
+shape, and the DTO parity test now maps `ImageRequest` to `schema.ImageRequest`._
