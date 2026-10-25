@@ -24,18 +24,22 @@ import (
 // The client's own body is the payload: the model it addressed is rewritten to the
 // id the upstream expects, the canonical members travel untouched, and a
 // provider-specific member travels when the block names it
-// (schema.ImageRequestBody). Re-encoding a typed body here would drop the knobs
-// that make a provider usable, which is the failure this route had before.
+// (schema.ImageRequestBody). One provider's dialect then re-spells what that
+// provider names differently (media_image_plan.go), which is what lets a client
+// send one shape whatever the gateway walked to. Re-encoding a typed body here
+// would drop the knobs that make a provider usable, the failure this route had
+// before.
 func (s *MediaCallService) GenerateImage(ctx context.Context, req schema.ImageRequest, raw []byte, keyID string) (schema.MediaGenerationResponse, dataplane.Outcome, error) {
 	call, err := s.prepareForCall(ctx, req.Model, domain.MediaKindImage, nil, keyID)
 	if err != nil {
 		return schema.MediaGenerationResponse{}, dataplane.Outcome{}, err
 	}
-	body, err := schema.ImageRequestBody(raw, call.UpstreamModel, call.Media.BodyFields)
+	plan := imagePlanFor(call.ProviderID)
+	request, err := plan.creationRequest(call, raw)
 	if err != nil {
 		return schema.MediaGenerationResponse{}, call.Outcome(), err
 	}
-	answer, err := s.Perform(ctx, call, dataplane.MediaRequest{Method: "POST", Body: body}, keyID, nil)
+	answer, err := s.Perform(ctx, call, request, keyID, nil)
 	if err != nil {
 		return schema.MediaGenerationResponse{}, call.Outcome(), err
 	}

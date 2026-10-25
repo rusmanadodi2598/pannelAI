@@ -3132,6 +3132,10 @@ providers:
         base_url: https://apihub.agnes-ai.com/v1/images/generations
         auth_type: apikey
         auth_header: bearer
+        body_fields:
+          - image
+          - return_base64
+          - extra_body
       video:
         auth_type: apikey
         auth_header: bearer

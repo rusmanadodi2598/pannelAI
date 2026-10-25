@@ -765,6 +765,10 @@ const APP_SERV_PROVIDER_ENTRIES = {
       base_url: "https://apihub.agnes-ai.com/v1/images/generations",
       auth_type: "apikey",
       auth_header: "bearer",
+      // The members Agnes names for itself, which the canonical contract does
+      // not: an edit's input images, the inline-bytes flag, and the escape hatch
+      // its documentation tells callers to use for response formatting.
+      body_fields: ["image", "return_base64", "extra_body"],
     },
     videoConfig: { base_url: "https://apihub.agnes-ai.com/v1/videos" },
     serviceKinds: ["llm", "image", "video"],

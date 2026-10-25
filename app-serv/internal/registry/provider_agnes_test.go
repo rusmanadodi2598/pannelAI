@@ -85,6 +85,12 @@ func TestRegistry_AgnesEntry(t *testing.T) {
 	if image.AuthType != "apikey" || image.AuthHeader != "bearer" {
 		t.Fatalf("image auth = %q/%q, want apikey/bearer", image.AuthType, image.AuthHeader)
 	}
+	// The image route forwards a member the caller wrote only when this list
+	// names it, so an entry dropped here is a knob no client can reach.
+	if len(image.BodyFields) != 3 || image.BodyFields[0] != "image" ||
+		image.BodyFields[1] != "return_base64" || image.BodyFields[2] != "extra_body" {
+		t.Fatalf("image body_fields = %v, want image, return_base64, extra_body", image.BodyFields)
+	}
 	if video.AuthType != "apikey" || video.AuthHeader != "bearer" {
 		t.Fatalf("video auth = %q/%q, want apikey/bearer", video.AuthType, video.AuthHeader)
 	}

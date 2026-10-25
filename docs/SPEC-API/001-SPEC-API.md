@@ -727,6 +727,13 @@ left a client no choice but to know each provider's spelling. The answer normali
 `{created, data:[{url|b64_json|revised_prompt|width|height|mime_type}], provider, model}`; the last two name
 who answered, so a client can report a result without reading the gateway's logs.
 
+Agnes is the first image dialect (`media_image_agnes.go`): a pixel `size` is resolved against the tier table the
+provider publishes, taking the smallest tier that still fits what the caller asked for beside the nearest named
+shape, because the vendor says an unsupported size is normalized rather than refused; `response_format:
+"b64_json"` becomes the `return_base64` flag the provider reads (it refuses the member at the top level); and
+`reference_images` is sent under the name `image`. A tier the caller wrote itself, and a shape the table does not
+list, are forwarded as written rather than guessed at.
+
 A provider format without an adapter remains an explicit `PROVIDER_NOT_ROUTABLE` refusal naming the
 format; this is the incremental G5 boundary, not a claim that all reference adapters are present. Five
 formats stay on that boundary, registered as G21 in the P2 gap register: AssemblyAI STT (upload →
@@ -1778,3 +1785,10 @@ allowlist that decides whether an undeclared member travels. `MediaGenerationRes
 `model`, and `MediaGenerationObject` gained `width`, `height`, and `mime_type`, all optional, so the change is
 additive for every existing caller. `schema.ImageBody` is gone: the canonical request struct is the payload's
 shape, and the DTO parity test now maps `ImageRequest` to `schema.ImageRequest`._
+
+_Changelog 2026-10-25 (image dialects): §7.10's image route now runs the caller's canonical body through a
+per-provider table (`media_image_plan.go`, mirroring `media_video_plan.go`). Agnes is its first entry: a pixel
+size becomes the tier and named shape the provider publishes (`media_size.go`, `media_image_agnes.go`),
+`response_format: b64_json` becomes the `return_base64` flag, and `reference_images` travels as `image`. The
+Agnes image block declares those three in `body_fields` so a caller that writes the provider's own spelling is
+forwarded rather than filtered. Providers absent from the table keep receiving the OpenAI body unchanged._
