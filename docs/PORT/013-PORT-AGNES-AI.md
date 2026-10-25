@@ -119,6 +119,10 @@ pernah sampai ke upstream.
   yang sudah ada, bukan bug baru, tetapi membuat pesan vendor hilang di separuh percobaan. Signature
   `agnes.video-queue-full` membacanya sebagai throttle dengan cooldown 15 detik, dan klien menerima
   `RATE_LIMITED` (429) dengan pesan vendor utuh, jadi satu kondisi tidak lagi punya dua bentuk jawaban.
+  Uji di lapisan rute (2026-10-25) menemukan janji ini belum penuh: header `Retry-After` hanya datang dari vendor,
+  padahal Agnes tidak menyebut angka saat antreannya penuh, sehingga gateway memark kunci 15 detik sementara klien
+  tidak diberi angka apa pun. Sekarang cooldown signature itulah yang dikirim (dibatasi ceiling yang sama), dan
+  angka dari vendor tetap yang dipakai bila vendor menyebutnya.
 - **R8 (LOW, disengaja).** Rencana Phase 0 menyebut tiga nama yang tidak lahir apa adanya. `ImageOverrides(raw)`
   dan `RewriteImageModel` menyatu jadi satu fungsi, `schema.ImageRequestBody(raw, model, bodyFields)`, karena
   menyaring anggota asing dan menulis ulang `model` terjadi pada map yang sama: dua fungsi berarti unmarshal lalu
