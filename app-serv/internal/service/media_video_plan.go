@@ -35,6 +35,10 @@ type videoPlan struct {
 	// its dialect: vertex posts the operation name back to the model path. Nil
 	// keeps the default, a GET of the task URL.
 	poll videoRequestBuilder
+	// cancel stops a job the gateway no longer waits for. Only a route that
+	// abandons a running job needs it (the image route waits, and a drawing left
+	// running still bills), and only a provider that offers the verb has it.
+	cancel videoRequestBuilder
 	// read turns one answer into the job it reports, in whichever of the two
 	// phases asked. requireTask is true for a creation, which must name the job
 	// the client polls with.
@@ -51,8 +55,11 @@ type videoRequestBuilder func(call MediaCall, taskID string, raw []byte) (datapl
 // (videoProviders/index.js:3-5): the creation posts to `/generations` and the
 // poll reads `request_id`, `status`, and `video.url`.
 var videoPlans = map[string]videoPlan{
-	"agnes":       {poll: buildAgnesVideoPoll, read: readAgnesVideoJob},
-	"higgsfield":  {create: buildHiggsfieldCreation, poll: buildHiggsfieldPoll, read: readHiggsfieldVideoJob},
+	"agnes": {poll: buildAgnesVideoPoll, read: readAgnesVideoJob},
+	"higgsfield": {
+		create: buildHiggsfieldCreation, poll: buildHiggsfieldPoll,
+		cancel: buildHiggsfieldCancel, read: readHiggsfieldVideoJob,
+	},
 	"openrouter":  {read: readOpenRouterVideoJob},
 	"tokenrouter": {read: readTokenRouterVideoJob},
 	"vertex":      {create: buildVertexVideoCreation, poll: buildVertexVideoPoll, read: readVertexVideoJob},
@@ -95,4 +102,18 @@ func (p videoPlan) pollRequest(call MediaCall, taskID string) (dataplane.MediaRe
 		return dataplane.MediaRequest{}, err
 	}
 	return dataplane.MediaRequest{Method: "GET", URL: target}, nil
+}
+
+// cancelRequest builds the stop for one provider, and reports false when that
+// provider offers no cancel verb. There is no default: a POST invented for a
+// collection that never advertised one is a request to nowhere.
+func (p videoPlan) cancelRequest(call MediaCall, taskID string) (dataplane.MediaRequest, bool) {
+	if p.cancel == nil {
+		return dataplane.MediaRequest{}, false
+	}
+	request, err := p.cancel(call, taskID, nil)
+	if err != nil {
+		return dataplane.MediaRequest{}, false
+	}
+	return request, true
 }

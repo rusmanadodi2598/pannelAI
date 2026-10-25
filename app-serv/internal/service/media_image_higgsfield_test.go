@@ -77,6 +77,33 @@ func TestMediaCallService_GenerateImageReportsAHiggsfieldRefusal(t *testing.T) {
 	}
 }
 
+// TestMediaCallService_GenerateImageStopsADrawingItGaveUpOn pins the money half
+// of the wait: when the caller walks away mid-drawing, the route tells the vendor
+// to stop, because a job left running finishes and bills.
+func TestMediaCallService_GenerateImageStopsADrawingItGaveUpOn(t *testing.T) {
+	svc, caller, _ := mediaCallFixture(t)
+	caller.answers = []dataplane.MediaResponse{
+		{Status: 200, Body: []byte(`{"request_id":"req-9","status":"queued"}`)},
+		{Status: 200, Body: []byte(`{"status":"canceled"}`)},
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	_, _, err := svc.GenerateImage(ctx, schema.ImageRequest{
+		Model: "higgsfield/marketing-studio/image", Prompt: "a cat",
+	}, []byte(`{"model":"higgsfield/marketing-studio/image","prompt":"a cat"}`), "gky_test")
+	if err == nil {
+		t.Fatal("GenerateImage() served a drawing to a caller that had already left")
+	}
+	if len(caller.requests) != 2 {
+		t.Fatalf("upstream calls = %d, want the creation and the stop", len(caller.requests))
+	}
+	stop := caller.requests[1]
+	if stop.Method != "POST" || stop.URL != "https://api.higgsfield.ai/requests/req-9/cancel" {
+		t.Fatalf("stop = %s %s, want the vendor's cancel route for the id the creation named", stop.Method, stop.URL)
+	}
+}
+
 // TestHiggsfieldImageWait pins that the block's own ceiling owns the wait, and
 // that a block naming none falls back to the documented default.
 func TestHiggsfieldImageWait(t *testing.T) {

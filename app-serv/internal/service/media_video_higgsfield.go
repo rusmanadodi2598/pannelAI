@@ -58,27 +58,42 @@ func buildHiggsfieldPoll(call MediaCall, taskID string, _ []byte) (dataplane.Med
 	}
 	// A poll carries no model to address, so the status route hangs off the
 	// block's own base URL rather than off the generation path.
-	target, err := higgsfieldStatusURL(call.Target, id)
+	target, err := higgsfieldJobURL(call.Target, id, "status")
 	if err != nil {
 		return dataplane.MediaRequest{}, err
 	}
 	return dataplane.MediaRequest{Method: "GET", URL: target}, nil
 }
 
-// higgsfieldStatusURL appends one request id and `/status` to the block's target.
-// It shapes the URL the way the video poll's own helper does, because
+// buildHiggsfieldCancel stops a job the gateway stopped waiting for. The vendor
+// keeps drawing until it finishes and bills what it finishes, so a caller that
+// timed out or hung up leaves money behind unless the job is told to stop.
+func buildHiggsfieldCancel(call MediaCall, taskID string, _ []byte) (dataplane.MediaRequest, error) {
+	id := strings.TrimSpace(taskID)
+	if id == "" {
+		return dataplane.MediaRequest{}, dataplane.ValidationError("a Higgsfield request id is required to cancel a job")
+	}
+	target, err := higgsfieldJobURL(call.Target, id, "cancel")
+	if err != nil {
+		return dataplane.MediaRequest{}, err
+	}
+	return dataplane.MediaRequest{Method: "POST", URL: target}, nil
+}
+
+// higgsfieldJobURL appends one request id and the verb that acts on it to the
+// block's target. It shapes the URL the way the video poll's own helper does, because
 // `url.URL.String()` re-encodes a path that was escaped by hand: the id is placed
 // unescaped in Path and escaped in RawPath, so an id carrying a slash stays one
 // segment instead of becoming `%252F`.
-func higgsfieldStatusURL(target, taskID string) (string, error) {
+func higgsfieldJobURL(target, taskID, verb string) (string, error) {
 	parsed, err := url.Parse(strings.TrimSpace(target))
 	if err != nil {
 		return "", dataplane.ValidationError("the video target could not be read")
 	}
 	escapedBase := strings.TrimSuffix(parsed.EscapedPath(), "/")
 	base := strings.TrimSuffix(parsed.Path, "/")
-	parsed.Path = base + higgsfieldRequestPrefix + "/" + taskID + "/status"
-	parsed.RawPath = escapedBase + higgsfieldRequestPrefix + "/" + url.PathEscape(taskID) + "/status"
+	parsed.Path = base + higgsfieldRequestPrefix + "/" + taskID + "/" + verb
+	parsed.RawPath = escapedBase + higgsfieldRequestPrefix + "/" + url.PathEscape(taskID) + "/" + verb
 	return parsed.String(), nil
 }
 

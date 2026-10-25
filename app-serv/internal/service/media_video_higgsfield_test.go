@@ -139,3 +139,26 @@ func TestReadHiggsfieldVideoJob(t *testing.T) {
 		})
 	}
 }
+
+// TestBuildHiggsfieldCancel pins the stop route: the verb lives on the same job
+// path the status read uses, and an id carrying a slash stays one segment.
+func TestBuildHiggsfieldCancel(t *testing.T) {
+	call := MediaCall{Target: "https://api.higgsfield.ai"}
+	request, err := buildHiggsfieldCancel(call, "req-9", nil)
+	if err != nil {
+		t.Fatalf("buildHiggsfieldCancel() error = %v", err)
+	}
+	if request.Method != "POST" || request.URL != "https://api.higgsfield.ai/requests/req-9/cancel" {
+		t.Fatalf("cancel = %s %s, want the vendor's cancel route", request.Method, request.URL)
+	}
+	if _, err := buildHiggsfieldCancel(call, "  ", nil); err == nil {
+		t.Fatal("buildHiggsfieldCancel() accepted a job with no id")
+	}
+	escaped, err := buildHiggsfieldCancel(call, "request/1", nil)
+	if err != nil {
+		t.Fatalf("buildHiggsfieldCancel() error = %v", err)
+	}
+	if escaped.URL != "https://api.higgsfield.ai/requests/request%2F1/cancel" {
+		t.Fatalf("cancel = %s, want the id escaped as one path segment", escaped.URL)
+	}
+}

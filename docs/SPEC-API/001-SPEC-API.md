@@ -751,7 +751,11 @@ is spoken in the vendor's names too: a `ratio`, or a pixel `size` read for its n
 spells the same tier `2K` on one model and `2k` on another and the entry carries no per-model parameter list to
 choose between them; a caller that wants one sends it, and the block forwards it. The presigned upload route is
 served by `POST /media/uploads`, whose PUT destination is confined to the kind block's `upload_hosts`, its own
-host and subdomains, rather than taken on trust from the upstream response (`docs/RULLES/SSRF.md`).
+host and subdomains, rather than taken on trust from the upstream response (`docs/RULLES/SSRF.md`). A drawing this
+route gives up on, because its wait ran out or the caller hung up, is told to stop at `/requests/<id>/cancel`: the
+vendor finishes what it was told to draw and charges for finishing it, so an abandoned job is money left behind.
+A provider whose dialect names no cancel verb is left as it is, and a timeout whose stop was refused says so in its
+message rather than reporting a clean timeout.
 
 `POST /media/estimates` prices one generation through the provider's own quote route (`estimate_prefix` on the
 kind's block, e.g. Higgsfield's `/estimate/<model path>`). The body names the `kind` being priced and carries the

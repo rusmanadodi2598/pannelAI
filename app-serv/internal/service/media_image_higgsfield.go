@@ -28,6 +28,8 @@ const (
 	// higgsfieldImageDefaultWait bounds the route when the block declares no
 	// timeout of its own.
 	higgsfieldImageDefaultWait = 5 * time.Minute
+	// higgsfieldCancelWait bounds the stop sent for a drawing nobody waits for.
+	higgsfieldCancelWait = 5 * time.Second
 )
 
 // buildHiggsfieldImageCreation submits a drawing to the model path, in the
@@ -96,13 +98,20 @@ func (s *MediaCallService) awaitImageJob(ctx context.Context, call MediaCall, cr
 			return schema.MediaGenerationResponse{}, dataplane.UpstreamRejected(502, higgsfieldJobFailure(job))
 		}
 		if time.Now().After(deadline) {
-			return schema.MediaGenerationResponse{}, dataplane.UpstreamTimeout(
-				"the image upstream did not finish the drawing in time")
+			message := "the image upstream did not finish the drawing in time"
+			if err := s.abandonImageJob(ctx, call, plan, taskID); err != nil {
+				message += "; the drawing was left running and may still bill"
+			}
+			return schema.MediaGenerationResponse{}, dataplane.UpstreamTimeout(message)
 		}
 		if err := ctx.Err(); err != nil {
+			// The caller is gone, so nothing reads an explanation: the stop is
+			// attempted and its outcome dropped with the request.
+			_ = s.abandonImageJob(ctx, call, plan, taskID)
 			return schema.MediaGenerationResponse{}, err
 		}
 		if !sleepWithin(ctx, wait) {
+			_ = s.abandonImageJob(ctx, call, plan, taskID)
 			return schema.MediaGenerationResponse{}, context.Cause(ctx)
 		}
 		request, err := plan.pollRequest(call, taskID)
@@ -122,35 +131,6 @@ func (s *MediaCallService) awaitImageJob(ctx context.Context, call MediaCall, cr
 		}
 		creation = answer.Body
 		wait = nextHiggsfieldPollWait(wait)
-	}
-}
-
-// higgsfieldImageWait is the block's own ceiling for one drawing, or the default.
-func higgsfieldImageWait(call MediaCall) time.Duration {
-	if call.Media.TimeoutMS > 0 {
-		return time.Duration(call.Media.TimeoutMS) * time.Millisecond
-	}
-	return higgsfieldImageDefaultWait
-}
-
-// nextHiggsfieldPollWait backs the poll off toward its ceiling.
-func nextHiggsfieldPollWait(current time.Duration) time.Duration {
-	next := current + current/2
-	if next > higgsfieldImagePollCeiling {
-		return higgsfieldImagePollCeiling
-	}
-	return next
-}
-
-// sleepWithin sleeps up to the wait, reporting false when the context ended first.
-func sleepWithin(ctx context.Context, wait time.Duration) bool {
-	timer := time.NewTimer(wait)
-	defer timer.Stop()
-	select {
-	case <-ctx.Done():
-		return false
-	case <-timer.C:
-		return true
 	}
 }
 
