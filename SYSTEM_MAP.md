@@ -462,7 +462,7 @@ JSON object) bukan sesuatu yang bisa klien dispatch.
 
 ### 3.6 Jalur media (§7.10)
 
-Sembilan rute data plane media (`/audio/speech`, `/audio/transcriptions`, `/audio/voices`, `/images/generations`,
+Sepuluh rute data plane media (`/audio/speech`, `/audio/transcriptions`, `/audio/voices`, `/images/generations`, `/media-models`,
 `/media/estimates`, `/media/uploads`, `/videos/generations`, `/videos/{task_id}`, `/search`) memakai pipeline yang sama dengan chat, tetapi bukan
 `Engine.Relay`:
 

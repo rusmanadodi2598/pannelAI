@@ -53,6 +53,7 @@ var excludedFromSessionSweep = map[string]string{
 	"POST /api/v1/images/generations":    "media data plane: gateway key credential, not a dashboard session (§7.10)",
 	"POST /api/v1/media/estimates":       "media data plane: gateway key credential, not a dashboard session (§7.10)",
 	"POST /api/v1/media/uploads":         "media data plane: gateway key credential, not a dashboard session (§7.10)",
+	"GET /api/v1/media-models":           "media data plane: gateway key credential, not a dashboard session (§7.10)",
 	"POST /api/v1/videos/generations":    "media data plane: gateway key credential, not a dashboard session (§7.10)",
 	"GET /api/v1/videos/{task_id}":       "media data plane: gateway key credential, not a dashboard session (§7.10)",
 	"POST /api/v1/search":                "media data plane: gateway key credential, not a dashboard session (§7.10)",

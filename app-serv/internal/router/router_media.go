@@ -35,4 +35,5 @@ func registerMediaRoutes(mux *routeRecorder, deps Deps, gateway func(http.Handle
 	mux.HandleFunc("POST "+APIVersion+"/media/estimates", deps.Media.Estimates)
 	mux.HandleFunc("POST "+APIVersion+"/media/uploads", deps.Media.Uploads)
 	mux.HandleFunc("POST "+APIVersion+"/search", deps.Media.Search)
+	mux.HandleFunc("GET "+APIVersion+"/media-models", deps.Media.MediaModels)
 }

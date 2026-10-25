@@ -113,6 +113,7 @@ func TestMediaHandler_RequiresAKey(t *testing.T) {
 			body: `{"provider":"higgsfield","kind":"image","content_type":"image/png","data_base64":"aGVsbG8td29ybGQ="}`},
 		{name: "estimate", method: http.MethodPost, path: "/api/v1/media/estimates",
 			body: `{"kind":"image","model":"higgsfield/marketing-studio/image"}`},
+		{name: "media-models", method: http.MethodGet, path: "/api/v1/media-models?kind=image"},
 		{name: "search", method: http.MethodPost, path: "/api/v1/search",
 			body: `{"provider":"brave-search","query":"golang"}`},
 	}
@@ -159,6 +160,8 @@ func mediaRoute(t *testing.T, f *MediaHandler, name string) http.HandlerFunc {
 		return f.Uploads
 	case "search":
 		return f.Search
+	case "media-models":
+		return f.MediaModels
 	default:
 		t.Fatalf("unknown route %q", name)
 		return nil

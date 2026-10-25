@@ -649,6 +649,7 @@ Data-plane media endpoints (OpenAI-compatible shapes, gateway-key auth, format p
 | GET    | `/api/v1/audio/voices`         | P2    |
 | POST   | `/api/v1/embeddings`           | P1    |
 | POST   | `/api/v1/images/generations`   | P2    |
+| GET    | `/api/v1/media-models`         | P2    |
 | POST   | `/api/v1/media/estimates`      | P2    |
 | POST   | `/api/v1/media/uploads`        | P2    |
 | POST   | `/api/v1/videos/generations`   | P2    |
@@ -760,6 +761,14 @@ route gives up on, because its wait ran out or the caller hung up, is told to st
 vendor finishes what it was told to draw and charges for finishing it, so an abandoned job is money left behind.
 A provider whose dialect names no cancel verb is left as it is, and a timeout whose stop was refused says so in its
 message rather than reporting a clean timeout.
+
+`GET /media-models?kind=image|video|tts|stt` answers which models the media routes can serve, read from the
+registry: a provider contributes a model only when it declares the block for that kind, because naming a model the
+route would refuse is worse than naming none, and a chat model is never offered for a media kind. Each row carries
+the `params` the registry declares for it, which is how a client offers a provider's knobs without holding a table of
+its own. A provider that passes model ids through names none of them, so its absence from the list is not a refusal
+and a client is expected to allow a typed id. `kind` is required: the four kinds are different answers and a client
+asking for all of them would get a list it cannot use.
 
 `POST /media/estimates` prices one generation through the provider's own quote route (`estimate_prefix` on the
 kind's block, e.g. Higgsfield's `/estimate/<model path>`). The body names the `kind` being priced and carries the
@@ -1873,3 +1882,10 @@ skipping the per-format readers on the way back, since the members the canonical
 the audio length, word timings) live in exactly the parts of a Deepgram or Gemini answer that reducing it to `{text}`
 throws away. A provider that reports nothing leaves the member absent: silence transcribes to an empty `text`, not to
 an invented duration._
+
+_Changelog 2026-10-25 (media model catalog): §7.10 gains `GET /media-models?kind=`. The data-plane model list is the
+chat catalog, so a client that discovered models there and then asked one of them for a picture was refused, and the
+alternative was a provider table copied into every client. The registry already names 42 image, 9 video, 19 speech,
+and 17 transcription models with the knobs each declares, so the route reads it and answers in the OpenAI list shape.
+A model is offered only for a provider that declares that kind's block, and a provider that passes ids through names
+none._

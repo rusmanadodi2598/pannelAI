@@ -1659,6 +1659,55 @@
         ],
         "additionalProperties": false
       },
+      "MediaModelList": {
+        "type": "object",
+        "description": "The OpenAI-shaped list one media kind's routable models answers with.",
+        "properties": {
+          "object": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MediaModel"
+            }
+          }
+        },
+        "required": [
+          "object",
+          "data"
+        ]
+      },
+      "MediaModel": {
+        "type": "object",
+        "description": "One media model the gateway can serve, already named the way its route takes it.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "object": {
+            "type": "string"
+          },
+          "owned_by": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "params": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "object",
+          "owned_by",
+          "kind"
+        ]
+      },
       "MediaUpload": {
         "type": "object",
         "description": "The asset the provider now serves, and how much of it was written.",
@@ -12219,6 +12268,61 @@
           },
           "504": {
             "$ref": "#/components/responses/DataPlaneTimeoutError"
+          }
+        }
+      }
+    },
+    "/api/v1/media-models": {
+      "get": {
+        "summary": "The models the media routes can serve, for one kind",
+        "description": "The catalog reads the registry, so a provider that passes model ids through names none of them and a client is expected to allow a typed id for it.",
+        "tags": [
+          "Media"
+        ],
+        "security": [
+          {
+            "gatewayKey": []
+          }
+        ],
+        "operationId": "getApiV1MediaModels",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "image",
+                "video",
+                "tts",
+                "stt"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaModelList"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/DataPlaneBadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/DataPlaneUnauthorizedError"
+          },
+          "429": {
+            "$ref": "#/components/responses/DataPlaneRateLimitedError"
+          },
+          "500": {
+            "$ref": "#/components/responses/DataPlaneInternalError"
           }
         }
       }

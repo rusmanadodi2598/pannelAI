@@ -23,6 +23,10 @@ func mediaCallCoreEntries() []registry.Provider {
 	return []registry.Provider{
 		{
 			ID: "openai", Display: registry.Display{Name: "OpenAI"}, Priority: 1, Category: "apikey",
+			Models: []registry.Model{
+				{ID: "gpt-4o", Kind: "chat"},
+				{ID: "gpt-image-1", Kind: "image", Params: []string{"size", "quality"}},
+			},
 			Media: registry.MediaConfigs{
 				registry.MediaTTS: {
 					BaseURL: "https://api.openai.com/v1/audio/speech", AuthType: registry.AuthAPIKey,
@@ -71,6 +75,9 @@ func mediaCallCoreEntries() []registry.Provider {
 		},
 		{
 			ID: "elevenlabs", Display: registry.Display{Name: "ElevenLabs"}, Priority: 5, Category: "media",
+			// `scribe` is named but this provider declares no stt block, so the
+			// media catalog must not offer a model its route would refuse.
+			Models: []registry.Model{{ID: "scribe", Kind: "stt"}, {ID: "turbo", Kind: "tts"}},
 			Media: registry.MediaConfigs{
 				registry.MediaTTS: {
 					BaseURL: "https://api.elevenlabs.io/v1/text-to-speech", AuthType: registry.AuthAPIKey,

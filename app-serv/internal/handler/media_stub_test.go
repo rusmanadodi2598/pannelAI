@@ -111,6 +111,10 @@ func handlerMediaEntries() []registry.Provider {
 	return []registry.Provider{
 		{
 			ID: "openai", Display: registry.Display{Name: "OpenAI"}, Priority: 1, Category: "apikey",
+			Models: []registry.Model{
+				{ID: "gpt-4o", Kind: "chat"},
+				{ID: "gpt-image-1", Kind: "image", Params: []string{"size"}},
+			},
 			Media: registry.MediaConfigs{
 				registry.MediaTTS: {
 					BaseURL: "https://api.openai.com/v1/audio/speech", Format: "openai",
