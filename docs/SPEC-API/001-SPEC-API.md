@@ -745,9 +745,13 @@ would put this provider's shape back on the client's side. Its credential is the
 pair under the `Key` scheme, which the block declares with `auth_prefix` rather than a provider case in Go. The
 model paths carry slashes and the vendor publishes no model feed, so the entry passes ids through instead of
 cataloguing them, and its transport format is `higgsfield`, which the chat plane reports as needing a connector:
-a chat request naming this provider is refused by name rather than dialed at an API that serves no chat. Its
-presigned upload route is not exposed yet, because the destination it PUTs to comes from an upstream response
-body rather than the registry, which the egress policy (`docs/RULLES/SSRF.md`) does not cover.
+a chat request naming this provider is refused by name rather than dialed at an API that serves no chat. Its body
+is spoken in the vendor's names too: a `ratio`, or a pixel `size` read for its nearest named shape, becomes
+`aspect_ratio` and those two canonical names retire, while a `resolution` is never invented, because the catalog
+spells the same tier `2K` on one model and `2k` on another and the entry carries no per-model parameter list to
+choose between them; a caller that wants one sends it, and the block forwards it. The presigned upload route is
+served by `POST /media/uploads`, whose PUT destination is confined to the kind block's `upload_hosts`, its own
+host and subdomains, rather than taken on trust from the upstream response (`docs/RULLES/SSRF.md`).
 
 `POST /media/estimates` prices one generation through the provider's own quote route (`estimate_prefix` on the
 kind's block, e.g. Higgsfield's `/estimate/<model path>`). The body names the `kind` being priced and carries the
@@ -1830,8 +1834,9 @@ _Changelog 2026-10-25 (Higgsfield): §7.10 gains a second image dialect and a fo
 an app-serv entry (the reference carries no row for it): generations are posted to the model path, read back at
 `/requests/<id>/status`, and its image kind is a job, so the image route waits for the asset within the block's
 `timeout_ms`. `MediaConfig` gained `auth_prefix` (the `Key` scheme, declared rather than coded) and
-`upload_url`/`estimate_prefix`; the upload route is declared but not served, because its PUT destination comes
-from an upstream body and `docs/RULLES/SSRF.md` covers registry- and operator-supplied destinations only._
+`upload_url`/`estimate_prefix`; the upload route was declared here as unserved, because its PUT destination comes
+from an upstream body and `docs/RULLES/SSRF.md` covered registry- and operator-supplied destinations only, and
+served later the same day by the estimates-and-uploads pass below, which bounds that write by host._
 
 _Changelog 2026-10-25 (speech dialects): §7.10's speech route answers its three per-format questions from one
 table (`media_audio_plan.go`) instead of three parallel switches, the way the image and video routes already do.
@@ -1845,3 +1850,10 @@ and written with the vendor's own headers, and the write is bounded to the block
 `upload_hosts`, because the slot address comes from an upstream body. The SSRF rule now names that surface. The STT route keeps forwarding its answer verbatim: that behavior is the contract for
 `response_format` passthrough, and a second answer shape on the same route would split the standard rather than
 unify it._
+
+_Changelog 2026-10-25 (Higgsfield image shape): the second image dialect now speaks the vendor's shape names
+instead of forwarding the contract's. A `ratio`, or a pixel `size` read for its nearest named shape, becomes
+`aspect_ratio` and those two members retire; a `resolution` is never invented, because the catalog spells one tier
+`2K` on a model and `2k` on another and the entry carries no per-model parameter list, so a caller that wants one
+sends it and `body_fields` forwards it. Without this, a canonical drawing request reached Higgsfield carrying
+members it reads under other names, and came back in the vendor's default shape._

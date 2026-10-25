@@ -2,8 +2,8 @@
 //
 // @file      internal/service/media_image_higgsfield_test.go
 // @for       The image route waiting on a Higgsfield drawing job before it answers the caller.
-// @uses      context, internal/dataplane, internal/schema, strings, testing, time.
-// @reason    This is the one media route that turns an async provider into a synchronous answer, so the two things worth pinning are that the caller receives the asset rather than a job id, and that a terminal state the vendor names (a moderation refusal) reaches the caller as the vendor's own reason instead of a timeout. The ceiling itself is asserted without waiting on a clock.
+// @uses      context, fmt, internal/dataplane, internal/schema, strings, testing, time.
+// @reason    This is the one media route that turns an async provider into a synchronous answer, so the two things worth pinning are that the caller receives the asset rather than a job id, and that a terminal state the vendor names (a moderation refusal) reaches the caller as the vendor's own reason instead of a timeout. The ceiling itself is asserted without waiting on a clock, and the shape dialect is asserted from the caller's body to the payload the upstream sees, because a drawing submitted in the contract's names would silently come back in the vendor's default shape.
 // @author    Dodi Rusmana <rusmanadodi@kentangtech.com>
 // @layer     service
 // @stability stable
@@ -12,6 +12,7 @@ package service
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -86,5 +87,85 @@ func TestHiggsfieldImageWait(t *testing.T) {
 	call.Media.TimeoutMS = 300000
 	if got := higgsfieldImageWait(call); got != 5*time.Minute {
 		t.Fatalf("higgsfieldImageWait = %v, want the block's own 300000 ms", got)
+	}
+}
+
+// TestMediaCallService_GenerateImageSpeaksTheHiggsfieldShape pins the dialect the
+// image route applies before it submits: this vendor reads `aspect_ratio` and
+// `resolution`, never the contract's `size` or `ratio`, so a caller writing the
+// standard still gets the shape it asked for.
+func TestMediaCallService_GenerateImageSpeaksTheHiggsfieldShape(t *testing.T) {
+	tests := []struct {
+		name        string
+		raw         string
+		wantStrings map[string]string
+		wantAbsent  []string
+	}{
+		{
+			name:        "a stated ratio becomes the vendor's own name",
+			raw:         `{"model":"higgsfield/marketing-studio/image","prompt":"a cat","ratio":"9:16"}`,
+			wantStrings: map[string]string{"aspect_ratio": "9:16", "prompt": "a cat"},
+			wantAbsent:  []string{"ratio"},
+		},
+		{
+			// The body motionStory sends: an OpenAI pixel box plus the shape
+			// it really wants, where the box alone would read as 2:3.
+			name:        "a pixel size and a stated ratio keep the stated ratio",
+			raw:         `{"model":"higgsfield/marketing-studio/image","prompt":"a cat","n":1,"size":"1024x1536","ratio":"9:16","response_format":"b64_json"}`,
+			wantStrings: map[string]string{"aspect_ratio": "9:16"},
+			wantAbsent:  []string{"size", "ratio"},
+		},
+		{
+			name:        "a pixel size alone is read for its shape",
+			raw:         `{"model":"higgsfield/marketing-studio/image","prompt":"a cat","size":"1536x1024"}`,
+			wantStrings: map[string]string{"aspect_ratio": "3:2"},
+			wantAbsent:  []string{"size"},
+		},
+		{
+			name:        "the shape the caller spelled wins over the contract's",
+			raw:         `{"model":"higgsfield/marketing-studio/image","prompt":"a cat","aspect_ratio":"21:9","ratio":"1:1"}`,
+			wantStrings: map[string]string{"aspect_ratio": "21:9", "ratio": "1:1"},
+		},
+		{
+			// A tier is not a pixel box, so nothing can be derived from it and
+			// dropping it would lose the request rather than pass it on.
+			name:        "a size that names no shape is left in the body",
+			raw:         `{"model":"higgsfield/marketing-studio/image","prompt":"a cat","size":"2K"}`,
+			wantStrings: map[string]string{"size": "2K"},
+			wantAbsent:  []string{"aspect_ratio"},
+		},
+		{
+			// The gateway never guesses a resolution: the catalog spells the same
+			// tier `2K` on one model and `2k` on another.
+			name:        "a resolution the caller sent is forwarded untouched",
+			raw:         `{"model":"higgsfield/marketing-studio/image","prompt":"a cat","ratio":"16:9","resolution":"2k"}`,
+			wantStrings: map[string]string{"aspect_ratio": "16:9", "resolution": "2k"},
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			svc, caller, _ := mediaCallFixture(t)
+			caller.answers = []dataplane.MediaResponse{
+				{Status: 200, Body: []byte(`{"request_id":"req-9","status":"completed","images":[{"url":"https://cdn.example.com/a.png"}]}`)},
+			}
+
+			if _, _, err := svc.GenerateImage(context.Background(), schema.ImageRequest{
+				Model: "higgsfield/marketing-studio/image", Prompt: "a cat",
+			}, []byte(tc.raw), "gky_test"); err != nil {
+				t.Fatalf("GenerateImage() error = %v", err)
+			}
+			body := decodeJSONMap(t, caller.requests[0].Body)
+			for field, want := range tc.wantStrings {
+				if got, ok := body[field]; !ok || fmt.Sprint(got) != want {
+					t.Fatalf("payload %q = %v (present %v), want %q", field, got, ok, want)
+				}
+			}
+			for _, field := range tc.wantAbsent {
+				if _, ok := body[field]; ok {
+					t.Fatalf("payload = %v, want member %q gone", body, field)
+				}
+			}
+		})
 	}
 }

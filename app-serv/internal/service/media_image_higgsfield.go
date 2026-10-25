@@ -30,10 +30,40 @@ const (
 	higgsfieldImageDefaultWait = 5 * time.Minute
 )
 
-// buildHiggsfieldImageCreation submits a drawing to the model path, which is the
-// same request the clip dialect builds.
+// buildHiggsfieldImageCreation submits a drawing to the model path, in the
+// vendor's own shape names rather than the contract's.
 func buildHiggsfieldImageCreation(call MediaCall, raw []byte) (dataplane.MediaRequest, error) {
-	return buildHiggsfieldCreation(call, "", raw)
+	body, err := higgsfieldImageBody(raw)
+	if err != nil {
+		return dataplane.MediaRequest{}, err
+	}
+	return buildHiggsfieldCreation(call, "", body)
+}
+
+// higgsfieldImageBody turns the canonical `ratio`, or a pixel `size` read for its
+// nearest named shape, into the `aspect_ratio` this vendor reads, and retires the
+// two canonical names once spoken. A `resolution` is never invented: the vendor
+// spells one tier `2K` on a model and `2k` on another, and no per-model parameter
+// list reaches the gateway, so a guess is a value the model may refuse. Where
+// nothing could be derived nothing is translated, so a tier-shaped `size` stays in
+// the body rather than being dropped.
+func higgsfieldImageBody(raw []byte) ([]byte, error) {
+	var members map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &members); err != nil {
+		return nil, dataplane.InternalError("the image request could not be read", err)
+	}
+	_, stated := members["aspect_ratio"]
+	ratio := imageRatioOf(jsonStringOf(members["size"]), jsonStringOf(members["ratio"]))
+	if !stated && ratio != "" {
+		members["aspect_ratio"] = jsonStringOfValue(ratio)
+		delete(members, "size")
+		delete(members, "ratio")
+	}
+	encoded, err := json.Marshal(members)
+	if err != nil {
+		return nil, dataplane.InternalError("the image request could not be built", err)
+	}
+	return encoded, nil
 }
 
 // awaitImageJob reads a submitted drawing until it carries its asset, the vendor
