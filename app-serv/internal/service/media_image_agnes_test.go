@@ -40,6 +40,15 @@ func TestMediaCallService_GenerateImageSpeaksTheAgnesDialect(t *testing.T) {
 			wantStrings: map[string]string{"model": "agnes-image-2.5-flash", "size": "2K", "ratio": "3:2"},
 		},
 		{
+			// motionStory sends a vertical frame as OpenAI's nearest pixel box
+			// (1024x1536, which is 2:3) alongside the shape it actually wants.
+			// The stated shape has to win, or the frame comes back cropped.
+			name:        "a stated shape beats the shape the pixel box implies",
+			raw:         `{"model":"agnes/agnes-image-2.5-flash","prompt":"a cat","n":1,"size":"1024x1536","ratio":"9:16","response_format":"b64_json"}`,
+			wantStrings: map[string]string{"size": "2K", "ratio": "9:16", "return_base64": "true"},
+			wantAbsent:  []string{"response_format"},
+		},
+		{
 			name:        "a base64 answer is a flag, not a top-level format",
 			raw:         `{"model":"agnes/agnes-image-2.5-flash","prompt":"a cat","size":"1024x1024","response_format":"b64_json"}`,
 			wantStrings: map[string]string{"size": "1K", "ratio": "1:1", "return_base64": "true"},
