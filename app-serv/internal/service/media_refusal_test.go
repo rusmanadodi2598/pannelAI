@@ -52,6 +52,10 @@ func TestMediaCallService_RecordsRefusalsBeforeTheCall(t *testing.T) {
 			wantCode: dataplane.CodeProviderNotRoutable, wantProvider: "edge-tts", wantModel: "voice",
 		},
 		{
+			name: "an image format with no builder", model: "gemini/gemini-2.5-flash-image", kind: domain.MediaKindImage,
+			wantCode: dataplane.CodeProviderNotRoutable, wantProvider: "gemini", wantModel: "gemini-2.5-flash-image",
+		},
+		{
 			name: "a provider with no base URL", model: "selfhosted/sd-xl", kind: domain.MediaKindImage,
 			wantCode: dataplane.CodeValidation, wantProvider: "selfhosted", wantModel: "sd-xl",
 		},

@@ -161,6 +161,13 @@ func mediaCallCoreEntries() []registry.Provider {
 					BaseURL:  "https://generativelanguage.googleapis.com/v1beta/models",
 					AuthType: registry.AuthAPIKey, AuthHeader: "key", Format: "gemini-stt",
 				},
+				// The real registry names this image block `gemini-image`, a shape with no
+				// builder here: the route must refuse it by name rather than post an OpenAI
+				// body the API would read as a wrong request.
+				registry.MediaImage: {
+					BaseURL:  "https://generativelanguage.googleapis.com/v1beta/models",
+					AuthType: registry.AuthAPIKey, AuthHeader: "key", Format: "gemini-image",
+				},
 			},
 		},
 		{
