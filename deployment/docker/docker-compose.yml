@@ -1,4 +1,4 @@
-# pannelAI — router AI di https://app-router.kentangtech.com
+# pannelAI, router AI di https://app-router.kentangtech.com
 # Jalankan dari direktori ini: docker compose up -d --build
 # Postgres & Redis memakai container existing (kentangtech-mod-postgres,
 # kentangtech-redis) di network kentangtech-stack_kentangtech-network.
