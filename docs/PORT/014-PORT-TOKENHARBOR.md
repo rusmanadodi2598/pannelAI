@@ -5,7 +5,7 @@ sudah ada, dan tidak lagi lewat node custom.
 
 |                        |                                                                                                                                                                                                 |
 | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Status**             | **CLOSED 2026-11-27.** Entri registry mendarat dan migrasi PostgreSQL selesai: node 0, 6 endpoint plus 6 key di `tokenharbor`, 2 combo direpoint. Verifikasi: registry suite hijau, `go build`, `go-headers`, `go-lint`, `antislop` PASS. Verifikasi live ke upstream belum diukur karena tidak ada key yang dipakai di pass ini.                                                                                                                                       |
+| **Status**             | **CLOSED 2026-11-27.** Entri registry mendarat dan migrasi PostgreSQL selesai: node 0, 6 endpoint plus 6 key di `tokenharbor`, 2 combo direpoint. Verifikasi: registry suite hijau, `go build`, `go-headers`, `go-lint`, `antislop` PASS. Live lewat gateway 2026-11-27 pada `tokenharbor/deepseek-v4.1-flash:free`: chat, tool, streaming, dan reasoning menjawab 200.                                                                                                                                       |
 | **Mechanism**          | DURING (antislop)                                                                                                                                                                                |
 | **Scope**              | `app-serv/` (generator registry, `registry.yaml`, tes registry, korpus pricing), `SYSTEM_MAP.md`, `docs/SPEC-API`, dan migrasi data PostgreSQL |
 | **Permintaan owner**   | "Menambahkan provider baru (tokenharbor.ai), untuk case provider bisa mengikuti pola yang sudah ada. Jadi, kita buat provider dedicated lainnya mengikuti yang sudah ada untuk tokenharbor." |
@@ -53,7 +53,10 @@ sekarang, supaya `pricing.json` tidak berubah dan hanya enam pasangan tokenharbo
 enam key masih aktif, jadi delete mentah membuang kredensial yang jalan. Rencana: pindahkan enam endpoint
 (key ikut lewat `endpoint_id`) ke `provider_id = 'tokenharbor'`, repoint dua combo ke
 `tokenharbor/deepseek-v4.1-flash:free`, hapus `provider_nodes` dan `models_custom` node, lalu biarkan
-`usage_records` dan `request_logs` sebagai riwayat.
+`usage_records` dan `request_logs` sebagai riwayat. Pin proxy per-provider ikut pindah:
+`settings.network.provider_proxies` menyimpan entri id node lama dengan `pool_id: __none__`, dan kuncinya adalah
+provider id. Entri itu diganti menjadi `tokenharbor: {pool_id: __none__}`; tanpa itu provider jatuh ke pool proxy
+global yang sudah stale dan setiap panggilan berhenti di deadline 30 detik (terukur 2026-11-27).
 
 ## 3. Berkas yang berubah
 
@@ -80,7 +83,8 @@ enam key masih aktif, jadi delete mentah membuang kredensial yang jalan. Rencana
 
 ## 5. Residu
 
-- Verifikasi live ke upstream belum dilakukan: tidak ada key tokenharbor yang dipakai di pass ini.
+- Verifikasi live 2026-11-27: chat, tool, streaming, dan reasoning menjawab 200 lewat gateway `:9191` dengan
+  key gateway milik operator. Host upstream terjangkau: `https://tokenharbor.ai/v1/models` menjawab 401 tanpa key.
 - Bump pin reference ke revisi yang memuat `tokenharbor.js` adalah pass terpisah. Sesudah itu entri
   app-serv bisa dihapus dan diganti entri reference.
 - Baris riwayat `usage_records` dan `request_logs` tetap membawa id node lama. Itu disengaja, karena
