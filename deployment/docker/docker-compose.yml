@@ -1,0 +1,95 @@
+# pannelAI — router AI di https://app-router.kentangtech.com
+# Jalankan dari direktori ini: docker compose up -d --build
+# Postgres & Redis memakai container existing (kentangtech-mod-postgres,
+# kentangtech-redis) di network kentangtech-stack_kentangtech-network.
+name: pannelai
+
+x-log: &default-log
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "5"
+
+services:
+  # Backend app-serv: 3 vCPU / 2GB RAM
+  api:
+    build:
+      context: ../../app-serv
+      dockerfile: Dockerfile
+    image: pannelai-api:local
+    container_name: pannelai-api
+    restart: unless-stopped
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      APP_ENV: production
+      HTTP_ADDR: ":9090"
+      LOG_LEVEL: info
+      # sslmode=verify-ca diwajibkan config_validate.go saat APP_ENV != development.
+      # CA dipasang di Postgres existing via postgresql.auto.conf + reload.
+      POSTGRES_DSN: "postgres://rusmanadodi:${PG_PASSWORD:?isi .env}@kentangtech-mod-postgres:5432/pannelai?sslmode=verify-ca&sslrootcert=/run/secrets/pg-ca.crt"
+      REDIS_ADDR: "kentangtech-redis:6379"
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?isi .env}
+      SESSION_SECRET: ${SESSION_SECRET:?isi .env}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?isi .env}
+      PANEL_BOOTSTRAP_PASSWORD: ${PANEL_BOOTSTRAP_PASSWORD:?isi .env}
+      PUBLIC_BASE_URL: "https://app-router.kentangtech.com"
+      TRUSTED_PROXY_CIDRS: "172.18.0.0/16"
+    volumes:
+      - ./certs/ca.crt:/run/secrets/pg-ca.crt:ro
+    networks:
+      - kentangtech-stack_kentangtech-network
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9090/api/v1/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    logging: *default-log
+    mem_limit: 2048m
+    mem_reservation: 1024m
+    memswap_limit: 2048m
+    cpus: 3.0
+    pids_limit: 512
+
+  # Frontend app-ui: 1 vCPU / 1GB RAM
+  panel:
+    build:
+      context: ../../app-ui
+      dockerfile: Dockerfile
+    image: pannelai-panel:local
+    container_name: pannelai-panel
+    restart: unless-stopped
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      APP_ENV: production
+      APP_PORT: "20128"
+      # container_name dipakai agar tidak bergantung pada alias service "api"
+      # yang bisa tabrakan dengan project lain di network bersama.
+      PANEL_API_TARGET: "http://pannelai-api:9090"
+      # PANEL_BOOTSTRAP_PASSWORD SENGAJA TIDAK ADA: env.ts menolak variabel
+      # berawalan PANEL_ yang tidak dikenal (z.strictObject).
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      - kentangtech-stack_kentangtech-network
+    healthcheck:
+      test: ["CMD", "bun", "-e", "fetch('http://127.0.0.1:20128/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    logging: *default-log
+    mem_limit: 1024m
+    mem_reservation: 512m
+    memswap_limit: 1024m
+    cpus: 1.0
+    pids_limit: 256
+
+networks:
+  kentangtech-stack_kentangtech-network:
+    external: true

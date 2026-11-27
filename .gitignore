@@ -2,6 +2,7 @@
 .env
 .env.*
 !.env.example
+/deployment/docker/certs/
 
 # Go
 /app-serv/bin/
