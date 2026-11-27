@@ -1901,3 +1901,8 @@ _Changelog 2026-10-25 (the video envelope names who answered): §7.10's `VideoJo
 and `model` the canonical image answer already carried. A client polling by job id had no way to learn which
 provider the work belongs to, and the gateway knows it on both routes. A poll that names no model leaves the
 member absent rather than inventing one, so the field means "the gateway knows" and never "probably"._
+
+_Changelog 2026-11-27 (Token Harbor registry entry): the embedded registry now carries `tokenharbor`, an
+OpenAI-compatible chat provider at `https://tokenharbor.ai/v1` with aliases `th` and `thh`. No route changes:
+the entry rides the same data plane as every other API-key chat provider, and its `429` responses keep the two
+wordings the classifier already separates._

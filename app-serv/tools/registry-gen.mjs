@@ -869,6 +869,46 @@ const APP_SERV_PROVIDER_ENTRIES = {
     },
     serviceKinds: ["image", "video"],
   },
+  // Token Harbor (https://tokenharbor.ai) is an OpenAI-compatible aggregator:
+  // one key reaches every model, ids are bare, and the catalog rotates, so the
+  // six ids here are the offline fallback and passthroughModels carries the
+  // rest. The reference added its own entry after this port's pinned revision
+  // 39e36d3d, which is why the declaration is app-serv's; a later pin bump puts
+  // tokenharbor in KEEP_PROVIDERS and this entry yields to the reference's.
+  tokenharbor: {
+    priority: 120,
+    alias: "tokenharbor",
+    aliases: ["th", "thh"],
+    uiAlias: "tokenharbor",
+    category: "apikey",
+    authType: "apikey",
+    passthroughModels: true,
+    display: {
+      name: "Token Harbor",
+      icon: "anchor",
+      color: "#0F766E",
+      textIcon: "TH",
+      website: "https://tokenharbor.ai",
+      notice: {
+        text: "OpenAI-compatible aggregator. One API key reaches every model, billed per-token from a prepaid wallet. Model ids are bare (e.g. claude-opus-5.5, gpt-6-astra, deepseek-v4.1-flash:free) and are fetched live from the provider.",
+        apiKeyUrl: "https://tokenharbor.ai/dashboard",
+      },
+    },
+    transport: {
+      format: "openai",
+      baseUrl: "https://tokenharbor.ai/v1/chat/completions",
+      validateUrl: "https://tokenharbor.ai/v1/models",
+      retry: { 429: 2 },
+    },
+    models: [
+      { id: "claude-opus-5.5", name: "Claude Opus 5.5" },
+      { id: "claude-sonnet-5", name: "Claude Sonnet 5" },
+      { id: "gpt-6-astra", name: "GPT-6 Astra" },
+      { id: "gpt-6-sol", name: "GPT-6 Sol" },
+      { id: "deepseek-v4.1-flash:free", name: "DeepSeek V4.1 Flash (Free)" },
+      { id: "grok-4.7", name: "Grok 4.7" },
+    ],
+  },
 };
 
 // APP_SERV_MODEL_KINDS narrows a provider's catalog to the model kinds this
