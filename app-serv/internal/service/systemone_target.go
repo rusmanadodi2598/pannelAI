@@ -67,6 +67,6 @@ func systemOneTarget(config *registry.SystemOneConfig, selection dataplane.Selec
 	// reference mints a fresh one per call here (systemoneCore.js:45-46,
 	// `generateSessionId()`), so this reuses the connector's own canonical
 	// generator scoped to the decision route: one shape, two callers.
-	headers["x-opencode-session"] = provider.OpenCodeSession(selection.Endpoint.ID() + ":systemone")
+	headers["x-opencode-session"] = provider.OpenCodeFreshSession()
 	return target, headers, nil
 }

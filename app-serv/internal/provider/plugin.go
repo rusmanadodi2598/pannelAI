@@ -3,7 +3,7 @@
 //
 // @file      internal/provider/plugin.go
 // @for       The Plugin interface and the outcome a connector reports back to the core.
-// @uses      net/http, time.
+// @uses      fmt, net/http, net/url, time.
 // @reason    Every provider differs in how it connects: some take an API key, some an OAuth flow, some need no credential, and some accept both.
 //
 //	The core must not learn those differences, or a fix for one
@@ -21,8 +21,10 @@
 package provider
 
 import (
+	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"time"
 )
 
@@ -116,6 +118,49 @@ type SessionSerializer interface {
 	// session for.
 	SessionKey(req Request) string
 }
+
+// SessionRotator is the optional seam for a connector whose session is itself a
+// quota key: when the upstream says the session's allowance is spent, the
+// connector forgets it and the transport replays the request once with a fresh
+// identity. A connector that keeps no session, or whose lane is billed to a key,
+// reports false and the refusal stands.
+type SessionRotator interface {
+	RotateSession(req Request, failure Failure) bool
+}
+
+// TransportShaper is the optional seam for an upstream that gates on the TLS
+// ClientHello, which no header can reproduce. The core hands the shared guarded
+// client and the route's proxy (nil for direct); the connector returns a client
+// whose handshake presents the expected identity. It MUST keep the base dialer
+// and redirect policy, or the egress allowlist is left behind, and it must be
+// safe for concurrent use with no per-request state, as Plugin requires. A
+// tunnel it opens itself reports a proxy refusal as *ProxyTunnelError, or the
+// walk cannot tell the pool's failure from the target's.
+type TransportShaper interface {
+	ShapeClient(base *http.Client, proxy *url.URL) (*http.Client, error)
+}
+
+// ProxyTunnelError reports that a proxy failed before the target was reached: a
+// refused CONNECT, or an answer that could not be read. A shaper opens its own
+// tunnel, so it is the one that must report this; the walk fails over to another
+// candidate on it, because the request never left the proxy. A zero Status means
+// the proxy never stated one.
+type ProxyTunnelError struct {
+	Status int
+	Err    error
+}
+
+// Error names the refusal rather than the target, so the message cannot be
+// mistaken for the upstream's answer.
+func (e *ProxyTunnelError) Error() string {
+	if e.Status != 0 {
+		return fmt.Sprintf("the proxy refused the CONNECT with status %d", e.Status)
+	}
+	return fmt.Sprintf("the proxy tunnel failed: %v", e.Err)
+}
+
+// Unwrap exposes the underlying failure, so a timeout still classifies as one.
+func (e *ProxyTunnelError) Unwrap() error { return e.Err }
 
 // StreamEnvelope is the optional seam a connector implements when its provider
 // answers a stream inside an envelope: the HTTP status says the call was accepted

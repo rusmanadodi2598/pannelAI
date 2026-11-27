@@ -139,13 +139,23 @@ func (c *OpenCode) clientValueFor(entry registry.Provider) string {
 // key rather than by session. Naming a session there would serialize a lane that
 // has no session to protect, so the key is empty exactly when the headers are.
 func (c *OpenCode) SessionKey(req Request) string {
-	entry := c.entry
-	if !entry.NoAuth && entry.AuthType != registry.AuthNone {
-		if _, value, err := req.Credential.Secret(); err == nil && value != "" {
-			return ""
-		}
+	if !c.presentsSession(req) {
+		return ""
 	}
 	return OpenCodeSessionFor(c.clientValueFor(c.entryFor(req)), req.Credential.EndpointID())
+}
+
+// presentsSession reports whether this request's lane carries the free tier's
+// session headers: an entry that serves without a credential, or a keyed lane
+// that was handed none and falls through to the public path. SessionKey and
+// RotateSession both read it, so the key one names and the session the other
+// rotates cannot disagree.
+func (c *OpenCode) presentsSession(req Request) bool {
+	if c.entry.NoAuth || c.entry.AuthType == registry.AuthNone {
+		return true
+	}
+	_, value, err := req.Credential.Secret()
+	return err != nil || value == ""
 }
 
 // ForcesStream reports that this provider only answers a streamed request. The

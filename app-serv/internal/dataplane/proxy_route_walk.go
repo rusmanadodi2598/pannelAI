@@ -118,6 +118,12 @@ func isProxyConnectFailure(err error) bool {
 	if errors.As(err, &rejected) {
 		return true
 	}
+	// A shaped client opens its own tunnel, so its refusal arrives as the
+	// connector's typed error rather than through the transport's hook.
+	var tunnel *provider.ProxyTunnelError
+	if errors.As(err, &tunnel) {
+		return true
+	}
 	var opErr *net.OpError
 	if errors.As(err, &opErr) {
 		return true

@@ -55,8 +55,10 @@ func (t *Transport) attempt(ctx context.Context, plugin provider.Plugin, call Ca
 	// The attempt's context travels with the request: a proxy walk clones the
 	// request with the context it is handed, so passing the caller's context
 	// here would replace the attempt deadline (and the idle guard's cancel)
-	// with one that has neither.
-	response, err := t.dialer.Do(attemptCtx, request, call.Provider.ID)
+	// with one that has neither. A connector that fingerprints the handshake
+	// hands the dial its own client through the same walk.
+	shaper, _ := plugin.(provider.TransportShaper)
+	response, err := t.dialer.Do(attemptCtx, request, call.Provider.ID, shaper)
 	if err != nil {
 		cancel()
 		if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
@@ -162,14 +164,7 @@ func classifyFailure(failure *UpstreamError, providerID, raw string) {
 	if failure == nil {
 		return
 	}
-	verdict := provider.Classify(provider.Failure{
-		Provider: providerID,
-		Host:     hostOf(raw),
-		Status:   failure.Status,
-		Header:   failure.Header,
-		Body:     failure.Body,
-		Quota:    failure.Quota,
-	})
+	verdict := provider.Classify(providerFailure(failure, providerID, raw))
 	failure.Class = verdict.Class
 	failure.RetryAfter = verdict.RetryAfter
 	failure.ResetAt = verdict.ResetAt
@@ -177,6 +172,21 @@ func classifyFailure(failure *UpstreamError, providerID, raw string) {
 	failure.SignatureID = verdict.SignatureID
 	failure.Policy = verdict.Policy
 	failure.Retryable = verdict.Retryable()
+}
+
+// providerFailure is the classifier's view of one refusal: the status, the
+// headers and the bounded body, scoped to the provider and host that answered.
+// A connector asked to rotate a spent session reads the same shape, so the two
+// cannot disagree about what the upstream said.
+func providerFailure(failure *UpstreamError, providerID, raw string) provider.Failure {
+	return provider.Failure{
+		Provider: providerID,
+		Host:     hostOf(raw),
+		Status:   failure.Status,
+		Header:   failure.Header,
+		Body:     failure.Body,
+		Quota:    failure.Quota,
+	}
 }
 
 // hostOf answers the hostname an upstream URL names, which is what scopes a

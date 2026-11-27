@@ -93,7 +93,7 @@ func TestProxyDialer_FailsOverWhenTheProxyRefusesTheConnect(t *testing.T) {
 	dialer := &ProxyDialer{client: destination.Client(), routes: planner}
 	request, _ := http.NewRequestWithContext(context.Background(), http.MethodPost, destination.URL+"/x", strings.NewReader("the-body"))
 
-	response, err := dialer.Do(context.Background(), request, "")
+	response, err := dialer.Do(context.Background(), request, "", nil)
 	if err != nil {
 		t.Fatalf("Do() error = %v, want the tunnel candidate to serve", err)
 	}

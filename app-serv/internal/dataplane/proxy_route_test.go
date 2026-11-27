@@ -3,8 +3,8 @@
 // and performs the outbound call.
 //
 // @file      internal/dataplane/proxy_route_test.go
-// @for       Tests for the pool-driven dial: failover across the plan's attempts, the bounded walk, and the connect-stage classification.
-// @uses      internal/domain, context, errors, net, net/http, net/url/httptest, crypto/x509, strings, testing.
+// @for       Tests for the pool-driven dial: failover across the plan's attempts and the bounded walk.
+// @uses      internal/domain, context, errors, io, net/http, net/http/httptest, net/url, strings, testing, time.
 // @reason    docs/PORT/008-PORT-PROXY-ENGINE.md D7: the walk is what makes the pool serve traffic instead of decorating it, so its rules are pinned here against httptest doubles: a dead candidate is a dial to a closed port, a live one is a server that answers, and the request body must survive the walk because the first attempt consumes it.
 // @author    Dodi Rusmana <rusmanadodi@kentangtech.com>
 // @layer     service
@@ -14,10 +14,8 @@ package dataplane
 
 import (
 	"context"
-	"crypto/x509"
 	"errors"
 	"io"
-	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -77,7 +75,7 @@ func TestProxyDialer_WithoutRoutes(t *testing.T) {
 	// http.DefaultTransport, which would dial outside the guard.
 	dialer := &ProxyDialer{client: &http.Client{Transport: &http.Transport{}}, routes: planner}
 	request, _ := http.NewRequestWithContext(context.Background(), http.MethodPost, "http://127.0.0.1:1/x", strings.NewReader("body"))
-	response, err := dialer.Do(context.Background(), request, "")
+	response, err := dialer.Do(context.Background(), request, "", nil)
 	if err == nil {
 		_ = response.Body.Close()
 		t.Fatal("Do() reached a closed port without failing")
@@ -94,7 +92,7 @@ func TestProxyDialer_EmptyPlanUsesTheSharedClient(t *testing.T) {
 	dialer := &ProxyDialer{client: server.Client(), routes: planner}
 	request, _ := http.NewRequestWithContext(context.Background(), http.MethodPost, server.URL+"/x", strings.NewReader("body"))
 
-	response, err := dialer.Do(context.Background(), request, "")
+	response, err := dialer.Do(context.Background(), request, "", nil)
 	if err != nil {
 		t.Fatalf("Do() error = %v", err)
 	}
@@ -114,7 +112,7 @@ func TestProxyDialer_PassesTheProviderToThePlan(t *testing.T) {
 	dialer := &ProxyDialer{client: server.Client(), routes: planner}
 	request, _ := http.NewRequestWithContext(context.Background(), http.MethodPost, server.URL+"/x", strings.NewReader("body"))
 
-	response, err := dialer.Do(context.Background(), request, "openai")
+	response, err := dialer.Do(context.Background(), request, "openai", nil)
 	if err != nil {
 		t.Fatalf("Do() error = %v", err)
 	}
@@ -139,7 +137,7 @@ func TestProxyDialer_FailsOverOnAConnectFailure(t *testing.T) {
 	dialer := &ProxyDialer{client: server.Client(), routes: planner}
 	request, _ := http.NewRequestWithContext(context.Background(), http.MethodPost, "http://destination.example/x", strings.NewReader("the-body"))
 
-	response, err := dialer.Do(context.Background(), request, "")
+	response, err := dialer.Do(context.Background(), request, "", nil)
 	if err != nil {
 		t.Fatalf("Do() error = %v, want the live attempt to serve", err)
 	}
@@ -169,7 +167,7 @@ func TestProxyDialer_WalkIsBounded(t *testing.T) {
 	dialer := &ProxyDialer{client: server.Client(), routes: planner}
 	request, _ := http.NewRequestWithContext(context.Background(), http.MethodPost, "http://destination.example/x", strings.NewReader("body"))
 
-	response, err := dialer.Do(context.Background(), request, "")
+	response, err := dialer.Do(context.Background(), request, "", nil)
 	if err == nil {
 		_ = response.Body.Close()
 		t.Fatal("Do() succeeded past the attempt bound")
@@ -187,52 +185,9 @@ func TestProxyDialer_PlanFailureRefusesTheRequest(t *testing.T) {
 	dialer := &ProxyDialer{client: http.DefaultClient, routes: planner}
 	request, _ := http.NewRequestWithContext(context.Background(), http.MethodPost, "http://destination.example/x", strings.NewReader("body"))
 
-	response, err := dialer.Do(context.Background(), request, "")
+	response, err := dialer.Do(context.Background(), request, "", nil)
 	if err == nil {
 		_ = response.Body.Close()
 		t.Fatal("Do() accepted a request whose plan could not be read")
 	}
 }
-
-func TestIsProxyConnectFailure(t *testing.T) {
-	opErr := &net.OpError{Op: "dial", Err: errors.New("connection refused")}
-	cases := []struct {
-		name string
-		err  error
-		want bool
-	}{
-		{
-			name: "a dial error through the proxy",
-			err:  &url.Error{Op: "Post", URL: "http://proxy", Err: opErr},
-			want: true,
-		},
-		{
-			name: "a timeout at the proxy",
-			err:  &url.Error{Op: "Post", URL: "http://proxy", Err: &timeoutNetError{}},
-			want: true,
-		},
-		{
-			name: "a TLS failure the destination answered for",
-			err:  &url.Error{Op: "Post", URL: "http://proxy", Err: x509.UnknownAuthorityError{}},
-			want: false,
-		},
-		{
-			name: "a plain error carries no dial evidence",
-			err:  errors.New("something else"),
-			want: false,
-		},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			if got := isProxyConnectFailure(tc.err); got != tc.want {
-				t.Fatalf("isProxyConnectFailure(%v) = %v, want %v", tc.err, got, tc.want)
-			}
-		})
-	}
-}
-
-type timeoutNetError struct{}
-
-func (timeoutNetError) Error() string   { return "i/o timeout" }
-func (timeoutNetError) Timeout() bool   { return true }
-func (timeoutNetError) Temporary() bool { return true }

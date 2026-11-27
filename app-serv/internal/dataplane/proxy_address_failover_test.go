@@ -61,7 +61,7 @@ func postToDialer(t *testing.T, dialer *ProxyDialer) (*http.Response, error) {
 	if err != nil {
 		t.Fatalf("building the request: %v", err)
 	}
-	return dialer.Do(context.Background(), request, "opencode")
+	return dialer.Do(context.Background(), request, "opencode", nil)
 }
 
 func TestProxyDialer_RateLimitedAddressIsNotTheAnswer(t *testing.T) {
@@ -164,7 +164,7 @@ func TestProxyDialer_WhenEveryAddressRefusesTheClientGetsTheRefusal(t *testing.T
 		t.Fatalf("building the request: %v", err)
 	}
 
-	response, err := dialer.Do(context.Background(), request, "opencode")
+	response, err := dialer.Do(context.Background(), request, "opencode", nil)
 	if err != nil {
 		t.Fatalf("Do() error = %v, want the upstream's refusal rather than a gateway invention", err)
 	}
@@ -194,7 +194,7 @@ func TestProxyDialer_ABodyThatCannotBeReplayedIsNotResent(t *testing.T) {
 	if err != nil {
 		t.Fatalf("building the request: %v", err)
 	}
-	response, err := dialer.Do(context.Background(), request, "opencode")
+	response, err := dialer.Do(context.Background(), request, "opencode", nil)
 	if err != nil {
 		t.Fatalf("Do() error = %v", err)
 	}

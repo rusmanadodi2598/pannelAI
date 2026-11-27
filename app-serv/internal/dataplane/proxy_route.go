@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/rusmanadodi2598/pannelAI/app-serv/internal/domain"
+	"github.com/rusmanadodi2598/pannelAI/app-serv/internal/provider"
 )
 
 // ProxyRoutePlanner plans the proxy attempts one request may walk. Plan is
@@ -63,18 +64,26 @@ type ProxyDialer struct {
 // Do performs the request through the plan. providerID is the registry entry
 // that will answer, which the plan resolves the binding against; an empty value
 // is a caller with no provider (an unscoped probe), which follows the global
-// setting. The returned body is the caller's to close, exactly as
+// setting. shaper is the connector's TLS identity when it declares one, so a
+// provider that fingerprints the handshake still reaches the pool through the
+// same walk. The returned body is the caller's to close, exactly as
 // http.Client.Do would hand it over.
-func (d *ProxyDialer) Do(ctx context.Context, request *http.Request, providerID string) (*http.Response, error) {
+func (d *ProxyDialer) Do(ctx context.Context, request *http.Request, providerID string, shaper provider.TransportShaper) (*http.Response, error) {
+	// A shaped client speaks TLS itself. An http target has no handshake to
+	// shape, and its client would dial past the pool because the shaped
+	// transport carries no Proxy function; the plain route keeps the proxy.
+	if request.URL == nil || request.URL.Scheme != "https" {
+		shaper = nil
+	}
 	if d.routes == nil {
-		return d.client.Do(request)
+		return d.direct(request, providerID, shaper)
 	}
 	plan, err := d.routes.Plan(ctx, providerID, request.URL.Host)
 	if err != nil {
 		return nil, wrapDataPlaneError(CodeUpstreamError, "the proxy plan could not be read", err)
 	}
 	if len(plan) == 0 {
-		return d.client.Do(request)
+		return d.direct(request, providerID, shaper)
 	}
 	if len(plan) > domain.MaxProxyRouteAttempts {
 		plan = plan[:domain.MaxProxyRouteAttempts]
@@ -82,7 +91,7 @@ func (d *ProxyDialer) Do(ctx context.Context, request *http.Request, providerID 
 	var lastErr error
 	var skipped []string
 	for index, candidate := range plan {
-		attemptClient, clientErr := d.clientFor(candidate.URL)
+		attemptClient, clientErr := d.attemptClient(candidate.URL, providerID, shaper)
 		if clientErr != nil {
 			// A candidate whose URL cannot shape a transport is skipped, not
 			// fatal: the walk exists to survive broken rows, and the planner
@@ -139,6 +148,17 @@ func (d *ProxyDialer) attempt(ctx context.Context, client *http.Client, request 
 	return client.Do(attemptRequest)
 }
 
+// attemptClient picks the client one candidate is tried with: the shared
+// transport's proxy clone, or the connector's own shaped client when it
+// declares a TLS identity. The choice is the connector's, not a branch on a
+// provider id here.
+func (d *ProxyDialer) attemptClient(candidate *url.URL, providerID string, shaper provider.TransportShaper) (*http.Client, error) {
+	if shaper == nil {
+		return d.clientFor(candidate)
+	}
+	return d.shapedClientFor(providerID, shaper, candidate)
+}
+
 // clientFor builds (or reuses) the per-candidate client: the shared transport's
 // clone with the candidate as its proxy. The clone keeps the shared dialer, so
 // the egress guard validates the proxy's address at connect time the same way
@@ -151,46 +171,17 @@ func (d *ProxyDialer) clientFor(candidate *url.URL) (*http.Client, error) {
 	if !ok {
 		return nil, errors.New("the shared client carries no transport to clone the guard from")
 	}
-	key := candidate.String()
-	d.transportMu.Lock()
-	cached, ok := d.transports[key]
-	d.transportMu.Unlock()
-	if ok {
-		return cached, nil
-	}
-	clone := base.Clone()
-	clone.Proxy = http.ProxyURL(candidate)
-	clone.OnProxyConnectResponse = rejectConnectResponse
-	// The per-candidate client carries the shared client's redirect policy, so
-	// a proxied call cannot follow a 3xx the direct path refuses. A shared
-	// client that states none gets the gateway's own no-follow policy.
-	checkRedirect := d.client.CheckRedirect
-	if checkRedirect == nil {
-		checkRedirect = noRedirect
-	}
-	client := &http.Client{Transport: clone, CheckRedirect: checkRedirect}
-
-	d.transportMu.Lock()
-	defer d.transportMu.Unlock()
-	if d.transports == nil {
-		d.transports = make(map[string]*http.Client, maxProxyTransports)
-	}
-	if existing, ok := d.transports[key]; ok {
-		// Another request cached the same candidate while this one cloned.
-		clone.CloseIdleConnections()
-		return existing, nil
-	}
-	d.transports[key] = client
-	d.transportOrder = append(d.transportOrder, key)
-	for len(d.transportOrder) > maxProxyTransports {
-		oldest := d.transportOrder[0]
-		d.transportOrder = d.transportOrder[1:]
-		evicted, present := d.transports[oldest]
-		if !present {
-			continue
+	return d.cachedClient(candidate.String(), func() (*http.Client, error) {
+		clone := base.Clone()
+		clone.Proxy = http.ProxyURL(candidate)
+		clone.OnProxyConnectResponse = rejectConnectResponse
+		// The per-candidate client carries the shared client's redirect policy, so
+		// a proxied call cannot follow a 3xx the direct path refuses. A shared
+		// client that states none gets the gateway's own no-follow policy.
+		checkRedirect := d.client.CheckRedirect
+		if checkRedirect == nil {
+			checkRedirect = noRedirect
 		}
-		delete(d.transports, oldest)
-		evicted.CloseIdleConnections()
-	}
-	return client, nil
+		return &http.Client{Transport: clone, CheckRedirect: checkRedirect}, nil
+	})
 }

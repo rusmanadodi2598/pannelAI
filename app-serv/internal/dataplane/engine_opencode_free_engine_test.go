@@ -96,7 +96,10 @@ func newOpenCodeFreeEngineWith(t *testing.T, upstreamURL string, seen *[]openCod
 	if err != nil {
 		t.Fatalf("NewSelector() error = %v", err)
 	}
-	transport, err := NewTransport(TransportDeps{Connectors: connectors, Client: http.DefaultClient})
+	// An explicit transport keeps the shaped client's guard requirement honest:
+	// http.DefaultClient carries no transport of its own, and the connector
+	// refuses to shape one rather than falling back to an unguarded dialer.
+	transport, err := NewTransport(TransportDeps{Connectors: connectors, Client: &http.Client{Transport: &http.Transport{}}})
 	if err != nil {
 		t.Fatalf("NewTransport() error = %v", err)
 	}

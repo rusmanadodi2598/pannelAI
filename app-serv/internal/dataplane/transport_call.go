@@ -86,6 +86,7 @@ func (t *Transport) Do(ctx context.Context, call Call) (*Upstream, error) {
 		ends = call.Budget.deadline
 	}
 
+	rotatedSession := false
 	for retries := 0; ; retries++ {
 		attemptDeadlineLeft := deadline
 		if !ends.IsZero() {
@@ -128,6 +129,20 @@ func (t *Transport) Do(ctx context.Context, call Call) (*Upstream, error) {
 				return nil, timeoutError(waitErr)
 			}
 		case failure != nil:
+			// A session the upstream spent is not a spent endpoint: the connector
+			// may answer with a fresh one before the policy parks the key, and the
+			// replay takes the new session's slot rather than stacking under the
+			// spent one.
+			if !rotatedSession {
+				rotated, rotateErr := t.rotateSessionSlot(ctx, plugin, call, failure, url, &release)
+				if rotateErr != nil {
+					return nil, rotateErr
+				}
+				if rotated {
+					rotatedSession = true
+					continue
+				}
+			}
 			// A refusal the class or the signature says cannot answer differently
 			// a moment later is not asked again on this key: a spent allowance, a
 			// refused credential and a gate that closes on this gateway all spend

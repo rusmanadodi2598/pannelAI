@@ -5,7 +5,7 @@
 // @file      internal/dataplane/transport_sessions.go
 // @for       Serialization of the outbound calls that share one upstream session.
 // @uses      context, io, strings, sync, time, internal/provider.
-// @reason    Every request the gateway sends on the OpenCode free lane presents one session per (client, endpoint) pair, so parallel calls stack behind that identity and are released together: a connector that knows its session declares it through provider.SessionSerializer and the transport runs one call at a time for that key. Measured against the live lane on 2026-10-15, the 429 that lane answers with is keyed on the egress address rather than the session (SPEC-API-001 §7.11), so this gate bounds concurrency and is not the quota's unit. The gate lives here rather than in the connector because only the transport owns the call's whole lifetime, which ends when the answer body is closed rather than when the headers arrive.
+// @reason    Every request the gateway sends on the OpenCode free lane presents one session per (client, endpoint) pair, so parallel calls stack behind that identity and are released together: a connector that knows its session declares it through provider.SessionSerializer and the transport runs one call at a time for that key. Measured against the live lane on 2026-11-23, the free tier counts its quota per session: a burned session answers 429 from the native CLI and from every egress address, while a fresh one answers 200 from the same address. The gate therefore also bounds how fast one session is spent, and the rotation seam here forgets a session the upstream itself named as spent rather than leaving the lane parked for the rest of its TTL. The gate lives in the transport because only it owns the call's whole lifetime, which ends when the answer body is closed rather than when the headers arrive.
 // @author    Dodi Rusmana <rusmanadodi@kentangtech.com>
 // @layer     service
 // @stability stable
@@ -137,6 +137,35 @@ func (t *Transport) acquireSession(ctx context.Context, plugin provider.Plugin, 
 		call.Budget.pause(waited)
 	}
 	return release, nil
+}
+
+// rotateSessionSlot rotates a session the upstream itself named as spent and
+// moves the call to the fresh session's slot, so the replay is serialized under
+// the identity it actually presents. It reports false when the connector does
+// not own the refusal, leaving the policy's answer untouched.
+func (t *Transport) rotateSessionSlot(ctx context.Context, plugin provider.Plugin, call Call, failure *UpstreamError, rawURL string, release *func()) (bool, error) {
+	if !rotateSpentSession(plugin, call, failure, rawURL) {
+		return false, nil
+	}
+	(*release)()
+	next, err := t.acquireSession(ctx, plugin, call)
+	if err != nil {
+		return false, sessionWaitTimeout(err)
+	}
+	*release = next
+	return true, nil
+}
+
+// rotateSpentSession asks the connector to forget a session its own refusal
+// named as spent, and reports whether a replay would carry a different one. The
+// connector owns the wording that decides this; the transport only knows that a
+// session may be the unit a quota is counted in.
+func rotateSpentSession(plugin provider.Plugin, call Call, failure *UpstreamError, rawURL string) bool {
+	rotator, ok := plugin.(provider.SessionRotator)
+	if !ok || failure == nil {
+		return false
+	}
+	return rotator.RotateSession(RequestFor(call), providerFailure(failure, call.Provider.ID, rawURL))
 }
 
 // sessionWaitTimeout reports a call that expired waiting for a session slot. The

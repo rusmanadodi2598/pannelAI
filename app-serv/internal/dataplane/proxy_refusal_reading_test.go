@@ -69,7 +69,7 @@ func TestProxyDialer_RecordsACleanServeQuietly(t *testing.T) {
 		t.Fatalf("building the request: %v", err)
 	}
 
-	response, err := dialer.Do(context.Background(), request, "opencode")
+	response, err := dialer.Do(context.Background(), request, "opencode", nil)
 	if err != nil {
 		t.Fatalf("Do() error = %v", err)
 	}

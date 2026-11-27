@@ -3,8 +3,8 @@
 //
 // @file      internal/provider/opencode_id_time_test.go
 // @for       The time field OpenCode reads back out of an id's first twelve hex characters.
-// @uses      crypto/sha256, fmt, math/big, strings, testing.
-// @reason    The upstream decodes that field as `~(time*0x1000 + counter)` on a BigInt and refuses a counter past the small values the CLI sends with 403 FreeTierError, which is why the session prefix pins the counter to one and derives the 36-bit time from the identity digest. These tests compute the same expression with math/big, an independent formulation, not a copy of the production arithmetic, so the uint64 masking that stands in for arbitrary precision is checked against it rather than against itself.
+// @uses      fmt, math/big, strconv, strings, testing, time.
+// @reason    The upstream decodes that field as `~(time*0x1000 + counter)` on a BigInt and refuses a counter past the small values the CLI sends with 403 FreeTierError. These tests compute the same expression with math/big, an independent formulation, not a copy of the production arithmetic, so the uint64 masking that stands in for arbitrary precision is checked against it rather than against itself. The mint test pins the other half: the clock is the instant the session was minted, not an arbitrary digest.
 // @author    Dodi Rusmana <rusmanadodi@kentangtech.com>
 // @layer     util
 // @stability stable
@@ -12,12 +12,12 @@
 package provider
 
 import (
-	"crypto/sha256"
 	"fmt"
 	"math/big"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 // bigClockHex is the reference's own arithmetic: place the time and its
@@ -63,21 +63,6 @@ func TestOpenCodeDescendingHex_MatchesTheBigIntArithmetic(t *testing.T) {
 	}
 }
 
-// TestOpenCodeDigestTime_ReadsTheLow36BitsOfTheFirstFiveBytes pins the
-// reference's `BigInt(digest[0:5]) & SESSION_TIME_MASK` against a big.Int
-// computation of the same expression.
-func TestOpenCodeDigestTime_ReadsTheLow36BitsOfTheFirstFiveBytes(t *testing.T) {
-	digest := sha256.Sum256([]byte("opencode\x00cli\x00virtual:opencode"))
-	five := new(big.Int).SetBytes(digest[:5])
-	want := new(big.Int).And(five, new(big.Int).SetUint64(openCodeIDTimeMask))
-	if got := openCodeDigestTime(digest); new(big.Int).SetUint64(got).Cmp(want) != 0 {
-		t.Fatalf("openCodeDigestTime = %d, the reference computes %s", got, want)
-	}
-	if openCodeIDTimeBits != 36 {
-		t.Fatalf("the time field is %d bits, want the reference's 36", openCodeIDTimeBits)
-	}
-}
-
 func TestOpenCodeClockHex_DescendingIdsSortNewestFirst(t *testing.T) {
 	older := openCodeDescendingHex(0x9f3c2a1b4d, 1)
 	newer := openCodeDescendingHex(0x9f3c2a1b4e, 1)
@@ -86,14 +71,16 @@ func TestOpenCodeClockHex_DescendingIdsSortNewestFirst(t *testing.T) {
 	}
 }
 
-// TestOpenCodeClockHex_TheDigestPrefixFillsTheFieldExactly pins the shape the
-// fix produces: a 36-bit digest time shifted by the counter's twelve bits fills
-// the 48-bit field with no wrap, and the counter decodes to the one the CLI
-// sends. That is what the upstream checks before it accepts a free-tier session.
-func TestOpenCodeClockHex_TheDigestPrefixFillsTheFieldExactly(t *testing.T) {
-	digest := sha256.Sum256([]byte("opencode\x00cli\x00virtual:opencode"))
-	time := openCodeDigestTime(digest)
-	field, err := strconv.ParseUint(openCodeDescendingHex(time, 1), 16, 64)
+// TestOpenCodeMintSession_ClockIsTheMintTime pins that a minted session decodes
+// to the instant it was minted with the counter the CLI sends, which is the
+// shape the upstream checks before it accepts a free-tier session.
+func TestOpenCodeMintSession_ClockIsTheMintTime(t *testing.T) {
+	now := time.UnixMilli(0x9f3c2a1b4d0)
+	id := openCodeMintSession(now)
+	if !OpenCodeSessionRE.MatchString(id) {
+		t.Fatalf("openCodeMintSession() = %q, want the canonical shape", id)
+	}
+	field, err := strconv.ParseUint(id[4:16], 16, 64)
 	if err != nil {
 		t.Fatalf("decoding the clock field: %v", err)
 	}
@@ -101,10 +88,11 @@ func TestOpenCodeClockHex_TheDigestPrefixFillsTheFieldExactly(t *testing.T) {
 	if counter := clock % openCodeIDClockScale; counter != 1 {
 		t.Fatalf("decoded counter = %d, want the pinned 1", counter)
 	}
-	if decoded := clock / openCodeIDClockScale; decoded != time {
-		t.Fatalf("decoded time = %d, want the digest's %d", decoded, time)
+	want := uint64(now.UnixMilli()) & openCodeIDTimeMask
+	if decoded := clock / openCodeIDClockScale; decoded != want {
+		t.Fatalf("decoded time = %d, want the mint's %d", decoded, want)
 	}
-	if field == 0 {
-		t.Fatal("the field is all zeroes, want the complement of the digest time")
+	if openCodeIDTimeBits != 36 {
+		t.Fatalf("the time field is %d bits, want the reference's 36", openCodeIDTimeBits)
 	}
 }

@@ -164,13 +164,14 @@ Test itu menjalankan migrasi ke database tersebut lalu `TRUNCATE gateway_keys`, 
 
 ## Dependensi pihak ketiga
 
-Sesuai AGENTS.md "Stack", pustaka standar dipakai lebih dulu. Dua pengecualian yang tidak terhindarkan, plus satu klien Redis:
+Sesuai AGENTS.md "Stack", pustaka standar dipakai lebih dulu. Empat pengecualian yang tidak terhindarkan, plus satu klien Redis:
 
 | Modul | Alasan |
 |---|---|
 | `github.com/go-playground/validator/v10` | validasi struct-tag; pengecualian yang disebut AGENTS.md |
 | `github.com/jackc/pgx/v5` | driver PostgreSQL; pengecualian yang disebut AGENTS.md |
 | `github.com/redis/go-redis/v9` | klien Redis; Redis wajib untuk sesi, limiter, dan circuit state |
+| `github.com/refraction-networking/utls` | ClientHello yang bisa dibentuk; upstream OpenCode menolak handshake bawaan Go dan hanya menerima fingerprint Bun CLI (diukur 2026-11-23). Hanya dipakai `internal/provider` untuk konektor OpenCode |
 | `gopkg.in/yaml.v3` | membaca registry provider yang di-embed (SPEC-API-001 §6); hanya dipakai `internal/registry` |
 
 

@@ -95,7 +95,7 @@ func (t *MediaTransport) Do(ctx context.Context, request MediaRequest) (MediaRes
 		built.Header.Set(key, value)
 	}
 
-	response, err := t.dialer.Do(callCtx, built, request.ProviderID)
+	response, err := t.dialer.Do(callCtx, built, request.ProviderID, nil)
 	if err != nil {
 		if callCtx.Err() != nil {
 			return MediaResponse{}, timeoutError(err)
