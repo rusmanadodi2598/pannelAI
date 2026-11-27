@@ -30,7 +30,9 @@ var toolsCapableIDs = map[string]bool{
 // name if that changes. Only the rows that declare a vision answer are listed;
 // the reference's other provider overrides set thinking and limit fields the
 // port does not model. Rows for providers outside the owner's KEEP set
-// (2026-09-26) are not carried, because no endpoint can select them.
+// (2026-09-26) are not carried, because no endpoint can select them. Agnes is
+// the one app-serv entry here: its free tier sends images, and no name pattern
+// spells vision, so its two chat models are named explicitly.
 var providerVisionIDs = map[string]map[string]bool{
 	"nvidia": {
 		"minimaxai/minimax-m2.7":        false,
@@ -41,6 +43,10 @@ var providerVisionIDs = map[string]map[string]bool{
 	},
 	"opencode-go": {
 		"glm-5.3-flash": true,
+	},
+	"agnes": {
+		"agnes-2.5-flash": true,
+		"agnes-3.0-flash": true,
 	},
 	"codebuddy-cn": {
 		"glm-5.2":             true,

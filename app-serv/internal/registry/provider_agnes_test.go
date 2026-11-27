@@ -95,3 +95,13 @@ func TestRegistry_AgnesEntry(t *testing.T) {
 		t.Fatalf("video auth = %q/%q, want apikey/bearer", video.AuthType, video.AuthHeader)
 	}
 }
+
+// TestRegistry_AgnesChatModelsReadImages pins the vision answer the catalog
+// filter and the vision adapter read: both chat models accept images.
+func TestRegistry_AgnesChatModelsReadImages(t *testing.T) {
+	for _, id := range []string{"agnes-2.5-flash", "agnes-3.0-flash"} {
+		if got := Capabilities("agnes", id); !got.Vision {
+			t.Fatalf("Capabilities(agnes, %q).Vision = false, want true: the model reads images and the resolver must say so", id)
+		}
+	}
+}
